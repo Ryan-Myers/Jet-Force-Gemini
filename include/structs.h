@@ -341,28 +341,23 @@ typedef struct ObjHeaderParticleEntry {
 
 // Size: 0x18 bytes
 typedef struct ObjectHeader48 {
-    u8 unk0;
-    u8 unk1;
-    u8 unk2;
-    u8 unk3;
-    u8 unk4;
-    u8 unk5;
-    u16 unk6; //Misc Asset Id?
-    union {
-        u32 unk8;
-        struct {
-            u8 unk8A;
-            u8 unk9;
-            u8 unkA;
-            u8 unkB;
-        };
-    };
-    s16 unkC;
-    s16 unkE;
-    s16 unk10;
-    u16 unk12;
-    u16 unk14;
-    u16 unk16;
+    /* 0x00 */ u8  unk0;
+    /* 0x01 */ u8  unk1;
+    /* 0x02 */ u8  unk2;
+    /* 0x03 */ s8  unk3;
+    /* 0x04 */ u16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ u16 unkC;
+    /* 0x0E */ u16 unkE;
+    /* 0x10 */ u8  unk10;
+    /* 0x11 */ u8  unk11;
+    /* 0x12 */ u8  unk12;
+    /* 0x13 */ u8  unk13;
+    /* 0x14 */ s16 unk14;
+    /* 0x16 */ u8  unk16;
+    /* 0x17 */ u8  unk17;
 } ObjectHeader48;
 
 typedef struct ObjectHeader {
@@ -395,7 +390,9 @@ typedef struct ObjectSegment {
   /* 0x0000 */ ObjectTransform trans;
   /* 0x0018 */ u8 pad18[0x10];
   /* 0x0028 */ f32 unk28; /* animation value; sprDPset reads it as float bits */
-  /* 0x002C */ u8 pad2C[0x10];
+  /* 0x002C */ u8 pad2C[0x39 - 0x2C];
+  /* 0x0039 */ u8 opacity;
+  /* 0x003A */ u8 pad3A[0x3C - 0x3A];
   /* 0x003C */ s32 unk3C;
   /* 0x0040 */ ObjectHeader *header;
 } ObjectSegment;
@@ -406,14 +403,39 @@ typedef struct ObjectSegment1 {
     /* 0x0028 */ f32 unk28; /* animation value; sprDPset reads it as float bits */
 } ObjectSegment1;      /* size = 0x2C */
 
+typedef struct ObjectHitSphere {
+    /* 0x00 */ u8 pad00[0xC];
+    /* 0x0C */ f32 unkC;
+    /* 0x10 */ f32 unk10;
+    /* 0x14 */ f32 unk14;
+    /* 0x18 */ u8 pad18[0xC];
+    /* 0x24 */ f32 unk24;
+    /* 0x28 */ u8 pad28[0xC];
+} ObjectHitSphere; /* size = 0x34 */
+
+typedef struct ObjectHit {
+    /* 0x00 */ u8 pad00[0xC];
+    /* 0x0C */ f32 unkC;
+    /* 0x10 */ f32 unk10;
+    /* 0x14 */ f32 unk14;
+    /* 0x18 */ u8 pad18[0xC];
+    /* 0x24 */ f32 unk24;
+    /* 0x28 */ u8 pad28[0xA];
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ u8 pad34[0xC];
+    /* 0x40 */ ObjectHitSphere *unk40;
+} ObjectHit;
+
 typedef struct Object {
   /* 0x0000 */ ObjectSegment segment;
   /* 0x0046 */ u8 pad46[0x4];
   /* 0x0048 */ s16 behaviorId;
   /* 0x004A */ s16 unk4A;
-  /* 0x004C */ u8 pad4C[0x68 - 0x4C];
+  /* 0x004C */ ObjectHit *unk4C;
+  /* 0x0050 */ u8 pad4C[0x68 - 0x50];
   /* 0x0068 */ Object_Racer *racer; //Object_64 in DKR.
-  /* 0x006C */ u8 pad6C[8];
+  /* 0x006C */ struct TextureSprite **sprites;
+  /* 0x0070 */ u8 *unk70;
   /* 0x0074 */ s32 *unk74;
   /* 0x0078 */ u8 pad78[0x28];
   /* 0x00A0 */ u8 unkA0;
