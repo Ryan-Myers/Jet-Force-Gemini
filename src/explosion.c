@@ -533,6 +533,95 @@ f32 func_8002A954_2B554(Unk800F6B60 *arg0, ObjectHit *arg1, f32 arg2) {
 }
 #endif
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/func_8002AA7C_2B67C.s")
+#ifndef VERSION_kiosk
+s32 func_8002AA7C_2B67C(ObjectHit *arg0, s32 arg1) {
+    s32 temp_v0;
+    s32 var_a3;
+    s32 var_t1;
+    s32 var_v0;
+    ObjectHitSphere *var_a2;
+
+    if (arg1 <= 0) {
+        return 0;
+    }
+    var_v0 = 0;
+    if (arg0->unk32 == 0) {
+        if (!arg0->unk8_30) {
+            if (arg0->unk2F != 0x64) {
+                arg1 = (arg0->unk2F * arg1 * 0xA4) >> 0xE;
+            }
+            var_v0 = arg1;
+            arg0->unk2C += arg1;
+            arg0->unk6 -= arg1;
+        }
+    } else {
+        var_a2 = arg0->unk40;
+        var_a3 = arg1 / arg0->unk32;
+        temp_v0 = arg0->unk32;
+        while (temp_v0--) {
+            if (temp_v0 == 0) {
+                var_a3 = arg1;
+            }
+            if (var_a2->unk30_29 == 0) {
+                if (var_a2->unk30_30 == 0) {
+                    var_t1 = var_a3;
+                    if (var_a2->unk2F != 0x64) {
+                        var_t1 = (var_a2->unk2F * var_a3 * 0xA4) >> 0xE;
+                    }
+                    var_v0 += var_t1;
+                    arg0->unk31 = (s32)((u8 *) var_a2 - (u8 *) arg0->unk40) / 52;
+                    arg1 -= var_a3;
+                    var_a2->unk2C += var_t1;
+                    arg0->unk6 -= var_t1;
+                }
+            }
+            var_a2++;
+        }
+        if (var_v0 != 0) {
+            var_v0 += arg1;
+            arg0->unk6 -= arg1;
+        }
+    }
+    return var_v0;
+}
+#else
+void func_8002AA7C_2B67C(ObjectHit *arg0, s32 arg1) {
+    s32 temp_v0;
+    s32 var_a3;
+    s16 var_t1;
+    s32 var_v0;
+    ObjectHitSphere *var_a2;
+
+    var_v0 = 0;
+    temp_v0 = arg0->unk32;
+    var_a2 = arg0->unk40;
+    if (arg0->unk32 != 0) {
+        var_a3 = arg1 / arg0->unk32;
+    }
+    while (temp_v0--) {
+        if (temp_v0 == 0) {
+            var_a3 = arg1;
+        }
+        if (var_a2->unk30_29 == 0) {
+            if (var_a2->unk30_30 == 0) {
+                if (var_a2->unk2F != 0x64) {
+                    var_t1 = (var_a2->unk2F * var_a3 * 0xA4) >> 0xE;
+                } else {
+                    var_t1 = var_a3;
+                }
+                var_v0 = 1;
+                arg0->unk31 = var_a2 - arg0->unk40;
+                arg1 -= var_a3;
+                var_a2->unk2C += var_t1;
+                arg0->unk6 -= var_t1;
+            }
+        }
+        var_a2++;
+    }
+    if (var_v0 != 0) {
+        arg0->unk6 -= arg1;
+    }
+}
+#endif
 
 #pragma GLOBAL_ASM("asm/nonmatchings/explosion/func_8002AC3C_2B83C.s")

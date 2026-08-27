@@ -410,17 +410,33 @@ typedef struct ObjectHitSphere {
     /* 0x14 */ f32 unk14;
     /* 0x18 */ u8 pad18[0xC];
     /* 0x24 */ f32 unk24;
-    /* 0x28 */ u8 pad28[0xC];
+    /* 0x28 */ u8 pad28[4];
+    /* 0x2C */ s16 unk2C;
+    /* 0x2E */ u8 pad2E;
+    /* 0x2F */ u8 unk2F;
+    /* 0x30 */ u32 unk30_31 : 1;
+    /*      */ u32 unk30_30 : 1;
+    /*      */ u32 unk30_29 : 1;
+    /*      */ u32 pad30_0 : 29;
 } ObjectHitSphere; /* size = 0x34 */
 
 typedef struct ObjectHit {
-    /* 0x00 */ u8 pad00[0xC];
+    /* 0x00 */ u8 pad00[6];
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s32 pad8_31 : 1;
+    /*      */ s32 unk8_30 : 1;
+    /*      */ s32 pad8_0 : 30;
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
     /* 0x18 */ u8 pad18[0xC];
     /* 0x24 */ f32 unk24;
-    /* 0x28 */ u8 pad28[0xA];
+    /* 0x28 */ u8 pad28[4];
+    /* 0x2C */ s16 unk2C;
+    /* 0x2E */ u8 pad2E;
+    /* 0x2F */ u8 unk2F;
+    /* 0x30 */ u8 pad30;
+    /* 0x31 */ s8 unk31;
     /* 0x32 */ s16 unk32;
     /* 0x34 */ u8 pad34[0xC];
     /* 0x40 */ ObjectHitSphere *unk40;
