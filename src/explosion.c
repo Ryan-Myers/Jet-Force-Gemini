@@ -18,6 +18,28 @@ typedef struct {
     /* 0x20 */ s32 unk20; // source / owner
 } Unk800F6B60;            // size = 0x24
 
+typedef struct Object_Shockwave {
+#ifdef VERSION_kiosk
+    Triangle triangles[20];
+#endif
+    Vertex vtx[40];
+    TextureHeader *texture;
+    f32 unk194; /* inner radius; entry->unkC */
+    f32 unk198; /* outer radius; entry->unkE */
+    f32 unk19C; /* inner growth; entry->unk10 */
+    f32 unk1A0; /* outer growth; entry->unk12 */
+    f32 unk1A4; /* inner accel;  entry->unk14 */
+    f32 unk1A8; /* outer accel;  entry->unk16 */
+    unkResetColourCycle colourCycle1;
+    unkResetColourCycle colourCycle2;
+    u32 unk1CC; /* texAnimateTexture flags */
+    s32 unk1D0; /* texAnimateTexture offset */
+    s16 unk1D4; /* alpha << 8 */
+    u16 unk1D6; /* fade rate */
+    s16 unk1D8; /* lifetime */
+    u8 unk1DA;  /* double-buffer frame 0/1 */
+} Object_Shockwave;
+
 typedef struct LevelObjectEntryCommon {
     u16 objectID;
     u8 size;
@@ -91,6 +113,15 @@ typedef struct LevelObjectEntryExpSprite {
     /* 0x1A */ u16 rotationSpeed; /* control */
 } LevelObjectEntryExpSprite;
 
+typedef struct {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+} Unk8002AC3CBbox;
+
 #ifdef VERSION_kiosk
 typedef struct Object_ExpSprite {
     /* 0x00 */ s16 x;
@@ -121,15 +152,23 @@ typedef struct Object_ExpSprite {
 #endif
 
 #ifdef VERSION_kiosk
+extern u8 D_800A1A40;
 extern s32 D_800A1A44;
+extern f32 D_800F75D0[20];
 extern Unk800F6B60 D_800F7620[16];
 #define EXPLOSION_BLAST_COUNT D_800A1A44
 #define EXPLOSION_BLASTS D_800F7620
+#define SHOCKWAVE_LUT_FLAG D_800A1A40
+#define SHOCKWAVE_SINCOS D_800F75D0
 #else
+extern u8 D_800A11B0_A1DB0;
 extern s32 D_800A11B4_A1DB4;
+extern f32 D_800F6B10_B1760[20];
 extern Unk800F6B60 D_800F6B60_B17B0[16];
 #define EXPLOSION_BLAST_COUNT D_800A11B4_A1DB4
 #define EXPLOSION_BLASTS D_800F6B60_B17B0
+#define SHOCKWAVE_LUT_FLAG D_800A11B0_A1DB0
+#define SHOCKWAVE_SINCOS D_800F6B10_B1760
 #endif
 extern s32 explosionNoTypes;
 extern ExplosionStruct **explosionTypes;
@@ -282,7 +321,136 @@ void shockwaveStart(s16 arg0, s16 arg1, s16 arg2, f32 arg3, f32 arg4, f32 arg5, 
     objSetupObject(&spawn.common, 1);
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/shockwaveInit.s")
+void shockwaveInit(Object *obj, LevelObjectEntryShockwave *entry) {
+    Object_Shockwave *shock;
+#ifndef VERSION_kiosk
+    Vertex *vtx;
+#endif
+    f32 *table;
+    f32 temp;
+    s32 i;
+    s32 angle;
+
+#ifdef VERSION_kiosk
+    Triangle *tri;
+    s32 u0, u1;
+    s32 width, height;
+#endif
+
+    if (SHOCKWAVE_LUT_FLAG) {
+        table = SHOCKWAVE_SINCOS;
+        i = 0;
+        angle = 0;
+        do {
+            *table++ = Sinf(angle);
+            temp = Cosf(angle);
+            i++;
+            angle += 0x1999;
+            *table++ = temp;
+        } while (i != 10);
+        SHOCKWAVE_LUT_FLAG = 0;
+    }
+    i = 0;
+    shock = (Object_Shockwave *) obj->racer;
+
+#ifndef VERSION_kiosk
+    vtx = shock->vtx;
+    for (i = 0; i < 40; i++, vtx++) {
+        vtx->y = 0;
+        vtx->r = 0xFF;
+        vtx->g = 0xFF;
+        vtx->b = 0xFF;
+        vtx->a = 0xFF;
+    }
+#else
+    for (i = 0; i < 40; i++) {
+        shock->vtx[i].y = 0;
+        shock->vtx[i].r = 0xFF;
+        shock->vtx[i].g = 0xFF;
+        shock->vtx[i].b = 0xFF;
+        shock->vtx[i].a = 0xFF;
+    }
+#endif
+
+    obj->segment.trans.rotation.x_rotation = entry->unkA;
+    shock->unk198 = entry->unkE * 0.003051851f;
+    shock->unk194 = entry->unkC * 0.003051851f;
+    shock->unk19C = entry->unk10 * 0.003051851f;
+    shock->unk1A0 = entry->unk12 * 0.003051851f;
+    shock->unk1A4 = entry->unk14 * 0.003051851f;
+    shock->unk1A8 = entry->unk16 * 0.003051851f;
+    shock->unk1D8 = entry->unk18;
+    shock->unk1D6 = *(u16 *) &entry->unk1C;
+    shock->texture = texLoadTexture(entry->unk1A);
+    shock->unk1DA = 0;
+    shock->unk1D4 = entry->unk20 << 8;
+    shock->unk1CC = 0;
+    shock->unk1D0 = 0;
+#ifdef VERSION_kiosk
+    width = shock->texture->width;
+    height = shock->texture->height;
+    width = (s16) ((width - 1) << 5);
+    angle = (s16) ((height - 1) << 5);
+    tri = shock->triangles;
+    height = (s16)angle;
+    u0 = 0;
+    u1 = (s16)width;
+
+    for (i = 0; i != 18; i += 2) {
+        tri[0].uv0.u = u0;
+        tri[0].vi0 = i;
+        tri[0].vi1 = i + 3;
+        tri[0].vi2 = i + 1;
+        tri[0].uv0.v = height;
+        tri[0].uv1.v = 0;
+        tri[0].uv2.v = 0;
+        tri[0].flags = BACKFACE_DRAW;
+
+        tri[1].uv0.u = u0;
+        tri[1].uv1.u = u1;
+        tri[1].vi0 = i;
+        tri[1].vi1 = i + 2;
+        tri[1].vi2 = i + 3;
+        tri[1].uv0.v = height;
+        tri[1].uv1.v = height;
+        tri[1].uv2.v = 0;
+        tri[1].flags = BACKFACE_DRAW;
+
+        tri += 2;
+        angle = (s16)u0;
+        u0 = (s16)u1;
+        u1 = (s16)angle;
+    }
+
+    tri[0].vi0 = i;
+    tri[0].vi1 = 1;
+    tri[0].vi2 = i + 1;
+    tri[0].uv0.u = 0;
+    tri[0].uv0.v = height;
+    tri[0].uv1.v = 0;
+    tri[0].uv2.v = 0;
+    tri[0].flags = BACKFACE_DRAW;
+
+    tri++;
+    tri[0].vi0 = i;
+    tri[0].vi1 = 0;
+    tri[0].vi2 = 1;
+    tri[0].uv0.u = 0;
+    tri[0].uv0.v = height;
+    tri[0].uv1.u = width;
+    tri[0].uv1.v = height;
+    tri[0].uv2.v = 0;
+    tri[0].flags = BACKFACE_DRAW;
+
+    initColourCycle(&shock->colourCycle1, entry->unk1E);
+    initColourCycle(&shock->colourCycle2, entry->unk1F);
+    obj->segment.unk3C = 0;
+#else
+    initColourCycle(&shock->colourCycle1, entry->unk1E);
+    initColourCycle(&shock->colourCycle2, entry->unk1F);
+    obj->segment.unk3C = 0;
+#endif
+}
 
 #pragma GLOBAL_ASM("asm/nonmatchings/explosion/shockwaveControl.s")
 
@@ -569,7 +737,7 @@ s32 func_8002AA7C_2B67C(ObjectHit *arg0, s32 arg1) {
                         var_t1 = (var_a2->unk2F * var_a3 * 0xA4) >> 0xE;
                     }
                     var_v0 += var_t1;
-                    arg0->unk31 = (s32)((u8 *) var_a2 - (u8 *) arg0->unk40) / 52;
+                    arg0->unk31 = (s32) ((u8 *) var_a2 - (u8 *) arg0->unk40) / 52;
                     arg1 -= var_a3;
                     var_a2->unk2C += var_t1;
                     arg0->unk6 -= var_t1;
@@ -624,4 +792,89 @@ void func_8002AA7C_2B67C(ObjectHit *arg0, s32 arg1) {
 }
 #endif
 
+#if 0
+s32 func_8002AC3C_2B83C(CamLight_inner *arg0, Unk800F6B60 *arg1, f32 *arg2) {
+    s32 sp5C;
+    s8 *sp24;
+    f32 temp_f0;
+    f32 temp_f4;
+    f32 temp_f8;
+    f32 temp_f10;
+    f32 temp_f12;
+    f32 temp_f14;
+    f32 temp_f16;
+    f32 temp_f18;
+    f32 temp_f6;
+    f32 temp_f2;
+    f32 temp_f2_4;
+    f32 var_f20;
+    s32 var_v0;
+    s8 *temp_t0;
+    Unk8002AC3CBbox *temp_v0;
+
+    temp_t0 = (s8 *) arg0->unk6C[arg0->unk3A];
+    if (temp_t0 == NULL) {
+        return 0;
+    }
+    temp_f18 = arg0->unk8;
+    sp24 = temp_t0;
+    sp5C = 0;
+    temp_f6 = Sinf((s32) -arg0->unk0.x);
+    temp_f0 = Cosf((s32) -arg0->unk0.x);
+    var_f20 = arg1->unk0 - arg0->unkC;
+    temp_f14 = arg1->unk8 - arg0->unk14;
+    temp_v0 = (Unk8002AC3CBbox *) (sp24 + 0x8C);
+    temp_f16 = (var_f20 * temp_f0) + (temp_f14 * temp_f6);
+    temp_f10 = temp_f14 * temp_f0;
+    temp_f4 = arg1->unk4 - arg0->unk10;
+    temp_f8 = temp_f10 - (var_f20 * temp_f6);
+    var_f20 = 0.0f;
+    temp_f2 = (f32) temp_v0->unk0 * temp_f18;
+    temp_f12 = (f32) temp_v0->unk6 * temp_f18;
+    if (temp_f16 < temp_f2) {
+        var_f20 = temp_f2 - temp_f16;
+        sp5C = 1;
+    } else if (temp_f12 < temp_f16) {
+        var_f20 = temp_f16 - temp_f12;
+        sp5C = 1;
+    }
+    temp_f16 = 0.0f;
+    temp_f2 = (f32) temp_v0->unk2 * temp_f18;
+    temp_f12 = (f32) temp_v0->unk8 * temp_f18;
+    if (temp_f4 < temp_f2) {
+        temp_f16 = temp_f2 - temp_f4;
+        goto block_11;
+    }
+    if (temp_f12 < temp_f4) {
+        temp_f16 = temp_f4 - temp_f12;
+    block_11:
+        sp5C = 1;
+    }
+    temp_f14 = 0.0f;
+    temp_f2 = (f32) temp_v0->unk4 * temp_f18;
+    temp_f12 = (f32) temp_v0->unkA * temp_f18;
+    if (temp_f8 < temp_f2) {
+        temp_f14 = temp_f2 - temp_f8;
+        goto block_16;
+    }
+    if (temp_f12 < temp_f8) {
+        temp_f14 = temp_f8 - temp_f12;
+    block_16:
+        sp5C = 1;
+    }
+    if (sp5C == 0) {
+        *arg2 = 0.0f;
+        return 1;
+    }
+    var_v0 = 0;
+    temp_f0 = (var_f20 * var_f20) + (temp_f16 * temp_f16) + (temp_f14 * temp_f14);
+    *arg2 = temp_f0;
+    temp_f2_4 = arg1->unkC;
+    if (temp_f0 < (temp_f2_4 * temp_f2_4)) {
+        return 1;
+    }
+    return var_v0;
+}
+#else
 #pragma GLOBAL_ASM("asm/nonmatchings/explosion/func_8002AC3C_2B83C.s")
+#endif

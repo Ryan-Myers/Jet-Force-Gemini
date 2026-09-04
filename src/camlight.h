@@ -24,7 +24,7 @@ typedef struct CamLight_inner1 {
 
 typedef struct CamLight_inner {
     /* 0x00 */ Vec3s unk0;
-    /* 0x08 */ char pad8[0x4]; /* maybe part of unk0[3]? */
+    /* 0x08 */ f32 unk8;
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
