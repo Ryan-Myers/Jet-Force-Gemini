@@ -453,7 +453,9 @@ typedef struct Object {
   /* 0x006C */ struct TextureSprite **sprites;
   /* 0x0070 */ u8 *unk70;
   /* 0x0074 */ s32 *unk74;
-  /* 0x0078 */ u8 pad78[0x28];
+  /* 0x0078 */ u8 pad78[0xC];
+  /* 0x0084 */ s32 unk84;
+  /* 0x0088 */ u8 pad88[0x18];
   /* 0x00A0 */ u8 unkA0;
 } Object;
 

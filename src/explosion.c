@@ -1,7 +1,9 @@
+#include "camera.h"
 #include "camlight.h"
 #include "common.h"
 #include "lights.h"
 #include "math/math.h"
+#include "objects.h"
 #include "textures.h"
 
 typedef struct {
@@ -40,12 +42,6 @@ typedef struct Object_Shockwave {
     u8 unk1DA;  /* double-buffer frame 0/1 */
 } Object_Shockwave;
 
-typedef struct LevelObjectEntryCommon {
-    u16 objectID;
-    u8 size;
-    s16 x, y, z; // Position in level
-} LevelObjectEntryCommon;
-
 typedef struct LevelObjectEntryShockwave {
     /* 0x00 */ LevelObjectEntryCommon common; /* x/y/z at 0x4/0x6/0x8 */
     /* 0x0A */ s16 unkA;
@@ -68,16 +64,26 @@ typedef struct ExplosionStruct {
     /* 0x00 */ LevelObjectEntryCommon unk0;
     /* 0x0A */ u8 pad0A[2];
     /* 0x0C */ u8 *unkC;
-    /* 0x10 */ u8 pad10[0x20];
+    /* 0x10 */ s16 *unk10;
+    /* 0x14 */ s16 *unk14;
+    /* 0x18 */ u8 *unk18;
+    /* 0x1C */ s16 *unk1C;
+    /* 0x20 */ u8 *unk20;
+    /* 0x24 */ u8 *unk24;
+    /* 0x28 */ u8 *unk28;
+    /* 0x2C */ u8 pad2C[4];
     /* 0x30 */ u8 unk30;
     /* 0x31 */ u8 unk31;
-    /* 0x32 */ u8 pad32[4];
+    /* 0x32 */ u8 unk32;
+    /* 0x33 */ u8 pad33;
+    /* 0x34 */ s16 unk34;
     /* 0x36 */ s16 unk36;
     /* 0x38 */ s16 unk38;
     /* 0x3A */ s16 unk3A;
     /* 0x3C */ s16 unk3C;
     /* 0x3E */ s16 unk3E;
-    /* 0x40 */ u8 pad40[0xA];
+    /* 0x40 */ s16 unk40[2];
+    /* 0x44 */ s16 unk44[3];
     /* 0x4A */ s16 unk4A;
     /* 0x4C */ u8 unk4C;
     /* 0x4E */ s16 unk4E;
@@ -112,15 +118,6 @@ typedef struct LevelObjectEntryExpSprite {
     /* 0x19 */ u8 pad19;
     /* 0x1A */ u16 rotationSpeed; /* control */
 } LevelObjectEntryExpSprite;
-
-typedef struct {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;
-    /* 0x04 */ s16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-} Unk8002AC3CBbox;
 
 #ifdef VERSION_kiosk
 typedef struct Object_ExpSprite {
@@ -175,10 +172,10 @@ extern ExplosionStruct **explosionTypes;
 
 const char D_800AC3F0[] = "explosion %d out of range\n";
 
-Object *objSetupObject(LevelObjectEntryCommon *, s32);
 void partInitTrigger(void *trigger, s32 triggerType, s32 particleType);
 void objFreeObject(Object *obj);
 s32 texAnimateSprite(TextureSprite *sprite, s32 *flags, s32 animFlags, f32 *animValue, s32 updateRate);
+void partUpdateTriggers(Object *obj, s32 updateRate);
 
 void explosionAddBlast(f32, f32, f32, f32, f32, f32, s32, s32);
 
@@ -299,7 +296,132 @@ void explosionInit(Object *obj, ExplosionStruct *entry) {
     }
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/explosionControl.s")
+void explosionControl(Object *obj, s32 updateRate) {
+    s32 hole;
+    struct {
+        u8 pad[0xA];
+        s16 oldTimer;
+    } t;
+    Object_Explosion *exp;
+    ExplosionStruct *entry;
+    LevelObjectEntryCommon *spawn;
+    LevelObjectEntryShockwave *shockSpawn;
+    CamLight *cam;
+    CamLight *cam2;
+    unkResetColourCycle *cycle;
+    s32 light;
+    void *light2;
+    s32 spawnTime;
+    s32 i;
+
+    hole = 0;
+    exp = (Object_Explosion *) obj->racer;
+    entry = exp->unk20;
+    t.oldTimer = exp->unk0;
+    exp->unk0 += updateRate;
+    obj->unk84 = 0;
+
+    i = 0;
+    if (entry->unk30 > 0) {
+        do {
+            if ((exp->unk0 >= entry->unk10[i]) && (exp->unk0 < entry->unk14[i])) {
+                obj->unk84 |= 1 << i;
+            }
+            i++;
+        } while (i < entry->unk30);
+        i = 0;
+    }
+
+    partUpdateTriggers(obj, updateRate);
+
+    if (entry->unk31 > 0) {
+        do {
+            if ((exp->unk0 >= entry->unk20[i]) && (exp->unk0 < entry->unk1C[i])) {
+                if (exp->unk24[i] < updateRate) {
+                    shockSpawn = &((LevelObjectEntryShockwave *) entry->unk18)[i];
+                    shockSpawn->common.x = obj->segment.trans.x_position;
+                    shockSpawn->common.y = obj->segment.trans.y_position;
+                    shockSpawn->common.z = obj->segment.trans.z_position;
+                    // NOLINTNEXTLINE(clang-diagnostic-unused-value)
+                    exp->unk24[i] = (exp->unk24[i] + entry->unk24[i]) - (0, updateRate);
+                    objSetupObject(&shockSpawn->common, 1);
+                } else {
+                    exp->unk24[i] -= updateRate;
+                }
+            }
+            i++;
+        } while (i < entry->unk31);
+        i = 0;
+    }
+
+    spawn = (LevelObjectEntryCommon *) entry->unk28;
+    if (entry->unk32 > 0) {
+        do {
+            spawnTime = *(s16 *) ((u8 *) spawn + 0xA);
+            if ((spawnTime >= t.oldTimer) && (exp->unk0 >= spawnTime)) {
+                spawn->x = obj->segment.trans.x_position;
+                spawn->y = obj->segment.trans.y_position;
+                spawn->z = obj->segment.trans.z_position;
+                objSetupObject(spawn, 1);
+            }
+            i++;
+            spawn = (LevelObjectEntryCommon *) ((u8 *) spawn + 0x1C);
+        } while (i < entry->unk32);
+        i = 0;
+    }
+
+    if (entry->unk3E < exp->unk0) {
+        do {
+            i++;
+            if (entry->unk40[i - 1] >= exp->unk0) {
+                break;
+            }
+        } while (i != 2);
+    }
+
+    cam = exp->unkC;
+    cycle = &exp->colourCycle;
+    exp->unk4 += (f32) updateRate * (f32) entry->unk44[i] * 0.003051851f;
+    if (cam != NULL) {
+        updateColourCycle(cycle, updateRate);
+        if (cycle->unk0 < (cycle->unkC->unk0 - 1)) {
+            cam->unk38 = cycle->unk8;
+            cam->unk39 = cycle->unk9;
+            cam->unk3A = cycle->unkA;
+            cam->unk3B = cycle->unkB;
+        } else {
+            camlightDelete(exp->unkC);
+            exp->unkC = NULL;
+        }
+    }
+
+    if (exp->unk8 != 0) {
+        updateColourCycle(&exp->colourCycle, updateRate);
+        light = exp->unk8;
+        cycle = (unkResetColourCycle *) (exp->unk8 + 0x48);
+        if ((cycle->unk0 + 1) == cycle->unkC->unk0) {
+            killLight((void *) light);
+            exp->unk8 = 0;
+        }
+    }
+
+    if (exp->unk0 >= entry->unk34) {
+        camIgnoreShake();
+        light2 = (void *) exp->unk8;
+        if (light2 != NULL) {
+            killLight(light2);
+        }
+        cam2 = exp->unkC;
+        if (cam2 != NULL) {
+            camlightDelete(cam2);
+        }
+        objFreeObject(obj);
+    } else if (exp->unk4 > 2.0f) {
+        camUseShake();
+        camScreenShake(obj->segment.trans.x_position, obj->segment.trans.y_position, obj->segment.trans.z_position,
+                       1000.0f, (f32) mathRnd(0, (s32) exp->unk4));
+    }
+}
 
 void shockwaveStart(s16 arg0, s16 arg1, s16 arg2, f32 arg3, f32 arg4, f32 arg5, f32 arg6, s16 arg7, u8 arg8) {
     u8 temp;
@@ -392,9 +514,9 @@ void shockwaveInit(Object *obj, LevelObjectEntryShockwave *entry) {
     width = (s16) ((width - 1) << 5);
     angle = (s16) ((height - 1) << 5);
     tri = shock->triangles;
-    height = (s16)angle;
+    height = (s16) angle;
     u0 = 0;
-    u1 = (s16)width;
+    u1 = (s16) width;
 
     for (i = 0; i != 18; i += 2) {
         tri[0].uv0.u = u0;
@@ -417,9 +539,9 @@ void shockwaveInit(Object *obj, LevelObjectEntryShockwave *entry) {
         tri[1].flags = BACKFACE_DRAW;
 
         tri += 2;
-        angle = (s16)u0;
-        u0 = (s16)u1;
-        u1 = (s16)angle;
+        angle = (s16) u0;
+        u0 = (s16) u1;
+        u1 = (s16) angle;
     }
 
     tri[0].vi0 = i;
@@ -792,89 +914,81 @@ void func_8002AA7C_2B67C(ObjectHit *arg0, s32 arg1) {
 }
 #endif
 
-#if 0
 s32 func_8002AC3C_2B83C(CamLight_inner *arg0, Unk800F6B60 *arg1, f32 *arg2) {
-    s32 sp5C;
-    s8 *sp24;
+    struct {
+        s32 hole;
+        s32 v1;
+    } flag;
+    f32 sp54;
+    f32 sp50;
+    void *sp24;
     f32 temp_f0;
-    f32 temp_f4;
-    f32 temp_f8;
-    f32 temp_f10;
+    f32 temp_f2;
     f32 temp_f12;
     f32 temp_f14;
     f32 temp_f16;
     f32 temp_f18;
-    f32 temp_f6;
-    f32 temp_f2;
-    f32 temp_f2_4;
+    f32 temp_sin;
     f32 var_f20;
     s32 var_v0;
-    s8 *temp_t0;
+    CamLight_inner1 *temp_t0;
     Unk8002AC3CBbox *temp_v0;
 
-    temp_t0 = (s8 *) arg0->unk6C[arg0->unk3A];
+    temp_t0 = arg0->unk6C[arg0->unk3A];
     if (temp_t0 == NULL) {
         return 0;
     }
     temp_f18 = arg0->unk8;
     sp24 = temp_t0;
-    sp5C = 0;
-    temp_f6 = Sinf((s32) -arg0->unk0.x);
-    temp_f0 = Cosf((s32) -arg0->unk0.x);
+    flag.v1 = 0;
+    temp_sin = Sinf(-arg0->unk0.x);
+    temp_v0 = &temp_t0->bbox;
+    temp_f0 = Cosf(-arg0->unk0.x);
     var_f20 = arg1->unk0 - arg0->unkC;
     temp_f14 = arg1->unk8 - arg0->unk14;
-    temp_v0 = (Unk8002AC3CBbox *) (sp24 + 0x8C);
-    temp_f16 = (var_f20 * temp_f0) + (temp_f14 * temp_f6);
-    temp_f10 = temp_f14 * temp_f0;
-    temp_f4 = arg1->unk4 - arg0->unk10;
-    temp_f8 = temp_f10 - (var_f20 * temp_f6);
+    temp_f16 = (var_f20 * temp_f0) + (temp_f14 * temp_sin);
+    sp54 = arg1->unk4 - arg0->unk10;
+    sp50 = (temp_f14 * temp_f0) - (var_f20 * temp_sin);
     var_f20 = 0.0f;
     temp_f2 = (f32) temp_v0->unk0 * temp_f18;
     temp_f12 = (f32) temp_v0->unk6 * temp_f18;
     if (temp_f16 < temp_f2) {
         var_f20 = temp_f2 - temp_f16;
-        sp5C = 1;
+        flag.v1 = 1;
     } else if (temp_f12 < temp_f16) {
         var_f20 = temp_f16 - temp_f12;
-        sp5C = 1;
+        flag.v1 = 1;
     }
     temp_f16 = 0.0f;
     temp_f2 = (f32) temp_v0->unk2 * temp_f18;
     temp_f12 = (f32) temp_v0->unk8 * temp_f18;
-    if (temp_f4 < temp_f2) {
-        temp_f16 = temp_f2 - temp_f4;
-        goto block_11;
-    }
-    if (temp_f12 < temp_f4) {
-        temp_f16 = temp_f4 - temp_f12;
-    block_11:
-        sp5C = 1;
+    if (sp54 < temp_f2) {
+        temp_f16 = temp_f2 - sp54;
+        flag.v1 = 1;
+    } else if (temp_f12 < sp54) {
+        temp_f16 = sp54 - temp_f12;
+        flag.v1 = 1;
     }
     temp_f14 = 0.0f;
     temp_f2 = (f32) temp_v0->unk4 * temp_f18;
     temp_f12 = (f32) temp_v0->unkA * temp_f18;
-    if (temp_f8 < temp_f2) {
-        temp_f14 = temp_f2 - temp_f8;
-        goto block_16;
+    if (sp50 < temp_f2) {
+        temp_f14 = temp_f2 - sp50;
+        flag.v1 = 1;
+    } else if (temp_f12 < sp50) {
+        temp_f14 = sp50 - temp_f12;
+        flag.v1 = 1;
     }
-    if (temp_f12 < temp_f8) {
-        temp_f14 = temp_f8 - temp_f12;
-    block_16:
-        sp5C = 1;
-    }
-    if (sp5C == 0) {
+    if (flag.v1 == 0) {
         *arg2 = 0.0f;
         return 1;
     }
     var_v0 = 0;
     temp_f0 = (var_f20 * var_f20) + (temp_f16 * temp_f16) + (temp_f14 * temp_f14);
     *arg2 = temp_f0;
-    temp_f2_4 = arg1->unkC;
-    if (temp_f0 < (temp_f2_4 * temp_f2_4)) {
+    temp_f12 = arg1->unkC * arg1->unkC;
+    if (temp_f0 < temp_f12) {
         return 1;
     }
     return var_v0;
 }
-#else
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/func_8002AC3C_2B83C.s")
-#endif
