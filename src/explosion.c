@@ -36,7 +36,7 @@ typedef struct Object_Shockwave {
     unkResetColourCycle colourCycle2;
     u32 unk1CC; /* texAnimateTexture flags */
     s32 unk1D0; /* texAnimateTexture offset */
-    s16 unk1D4; /* alpha << 8 */
+    u16 unk1D4; /* alpha << 8 */
     u16 unk1D6; /* fade rate */
     s16 unk1D8; /* lifetime */
     u8 unk1DA;  /* double-buffer frame 0/1 */
@@ -162,6 +162,7 @@ extern u8 D_800A11B0_A1DB0;
 extern s32 D_800A11B4_A1DB4;
 extern f32 D_800F6B10_B1760[20];
 extern Unk800F6B60 D_800F6B60_B17B0[16];
+extern Triangle swpolygons[];
 #define EXPLOSION_BLAST_COUNT D_800A11B4_A1DB4
 #define EXPLOSION_BLASTS D_800F6B60_B17B0
 #define SHOCKWAVE_LUT_FLAG D_800A11B0_A1DB0
@@ -574,9 +575,147 @@ void shockwaveInit(Object *obj, LevelObjectEntryShockwave *entry) {
 #endif
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/shockwaveControl.s")
+void shockwaveControl(Object *obj, s32 updateRate) {
+    s32 i;
+    s32 fade;
+    s32 width;
+    Object_Shockwave *shock;
+    f32 delta;
+    Triangle *tri;
+    Vertex *vtx_outer;
+    Vertex *vtx_inner;
+    f32 *table;
+    f32 inner;
+    s16 hi;
+    s16 lo;
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/objDrawShockWave.s")
+    shock = (Object_Shockwave *) obj->racer;
+
+    shock->unk194 += shock->unk19C * (f32) updateRate;
+    shock->unk198 += shock->unk1A0 * (f32) updateRate;
+
+    for (i = 0; i < updateRate; i++) {
+        shock->unk19C *= shock->unk1A4;
+        shock->unk1A0 *= shock->unk1A8;
+    }
+
+    if (shock->unk1D8 > 0) {
+        shock->unk1D8 -= updateRate;
+    } else {
+        fade = shock->unk1D6 * updateRate;
+        if (fade < shock->unk1D4) {
+            shock->unk1D4 -= fade;
+        } else {
+            objFreeObject(obj);
+            return;
+        }
+    }
+
+    i = 0;
+    updateColourCycle(&shock->colourCycle1, updateRate);
+    updateColourCycle(&shock->colourCycle2, updateRate);
+
+    vtx_outer = &shock->vtx[shock->unk1DA * 20];
+    vtx_inner = vtx_outer + 1;
+    table = SHOCKWAVE_SINCOS;
+
+    inner = shock->unk194;
+    if (inner < 0.0f) {
+        inner = 0.0f;
+    }
+
+    do {
+        i++;
+        table += 2;
+        vtx_inner[0].x = table[-2] * inner;
+        vtx_outer[0].x = table[-2] * shock->unk198;
+        vtx_inner[0].z = table[-1] * inner;
+        vtx_outer[0].z = table[-1] * shock->unk198;
+
+        vtx_inner += 2;
+        vtx_outer += 2;
+    } while (i < 10);
+
+    width = shock->texture->width - 1;
+    delta = (shock->unk194 / shock->unk198);
+    delta *= (f32) (width * 8);
+    hi = ((f32) (width * 0x10)) + delta;
+    lo = ((f32) (width * 0x10)) - delta;
+
+#ifdef VERSION_kiosk
+    tri = shock->triangles;
+#else
+    tri = swpolygons;
+#endif
+    i = 0;
+    do {
+        fade = hi;
+        tri[0].uv1.u = fade;
+        tri[0].uv2.u = lo;
+        tri++;
+        tri[0].uv2.u = fade;
+        tri++;
+        width = (s16) fade;
+        hi = (s16) lo;
+        lo = width;
+        i++;
+    } while (i != 10);
+
+    texAnimateTexture(shock->texture, &shock->unk1CC, &shock->unk1D0, updateRate);
+    shock->unk1DA ^= 1;
+}
+
+void objDrawShockWave(Gfx **dList, Mtx **mtx, Object *obj) {
+    Gfx *gfx;
+    Mtx *m;
+    Object_Shockwave *shock;
+    Gfx *temp_v1;
+    u32 prim;
+
+    gfx = *dList;
+    m = *mtx;
+
+    gDPPipeSync(gfx++);
+
+    if (obj->segment.trans.rotation.x_rotation != 0) {
+        obj->segment.trans.rotation.y_rotation = -camGetPtr()->trans.rotation.y_rotation;
+    }
+
+    shock = (Object_Shockwave *) obj->racer;
+
+    if (shock->texture->flags & 0x40) {
+        gDPSetEnvColor(gfx++, shock->colourCycle1.unk8, shock->colourCycle1.unk9, shock->colourCycle1.unkA,
+                       shock->unk1D0 & 0xFF);
+    } else {
+        gDPSetEnvColor(gfx++, shock->colourCycle1.unk8, shock->colourCycle1.unk9, shock->colourCycle1.unkA, 0xFF);
+    }
+
+    temp_v1 = gfx;
+    gfx++;
+    temp_v1->words.w0 = 0xFA000000;
+    temp_v1->words.w1 = ((_SHIFTL(shock->colourCycle2.unk8, 24, 8) | _SHIFTL(shock->colourCycle2.unk9, 16, 8)) |
+                         _SHIFTL(shock->colourCycle2.unkA, 8, 8)) |
+                        _SHIFTL(((s32) shock->unk1D4) >> 8, 0, 8);
+
+    camPushModelMtx(&gfx, &m, &obj->segment.trans, 1.0f, 0.0f);
+    texDPTextureX(&gfx, shock->texture, 0x20E, shock->unk1D0 << 8);
+
+    gSPVertexJFG(gfx++, OS_K0_TO_PHYSICAL(&shock->vtx[shock->unk1DA * 20]), 20, 0);
+#ifdef VERSION_kiosk
+    gSPPolygon(gfx++, OS_K0_TO_PHYSICAL(shock->triangles), 16, 1);
+    gSPPolygon(gfx++, OS_K0_TO_PHYSICAL(&shock->triangles[16]), 4, 1);
+#else
+    gSPPolygon(gfx++, OS_K0_TO_PHYSICAL(swpolygons), 16, 1);
+    gSPPolygon(gfx++, OS_K0_TO_PHYSICAL(&swpolygons[16]), 4, 1);
+#endif
+    camPopModelMtx(&gfx);
+
+    gDPSetEnvColor(gfx++, 255, 255, 255, 255);
+    gDPSetPrimColor(gfx++, 0, 0, 255, 255, 255, 255);
+
+    *dList = gfx;
+    *mtx = m;
+}
 
 void expspriteInit(Object *obj, LevelObjectEntryExpSprite *entry) {
     Object_ExpSprite *exp;
