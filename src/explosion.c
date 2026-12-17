@@ -1,7 +1,10 @@
 #include "camera.h"
 #include "camlight.h"
+#include "charControl.h"
 #include "common.h"
+#include "hit.h"
 #include "lights.h"
+#include "main.h"
 #include "math/math.h"
 #include "objects.h"
 #include "textures.h"
@@ -153,25 +156,51 @@ extern u8 D_800A1A40;
 extern s32 D_800A1A44;
 extern f32 D_800F75D0[20];
 extern Unk800F6B60 D_800F7620[16];
+extern s32 D_800A3B9C;
+extern Object *D_800A3BA0;
+extern u8 *D_800A3BA4;
+extern s32 D_800A3BA8;
 #define EXPLOSION_BLAST_COUNT D_800A1A44
 #define EXPLOSION_BLASTS D_800F7620
 #define SHOCKWAVE_LUT_FLAG D_800A1A40
 #define SHOCKWAVE_SINCOS D_800F75D0
+#define EXPLOSION_D_333C D_800A3B9C
+#define EXPLOSION_D_3340 D_800A3BA0
+#define EXPLOSION_D_3344 D_800A3BA4
+#define EXPLOSION_D_3348 D_800A3BA8
 #else
 extern u8 D_800A11B0_A1DB0;
 extern s32 D_800A11B4_A1DB4;
 extern f32 D_800F6B10_B1760[20];
 extern Unk800F6B60 D_800F6B60_B17B0[16];
 extern Triangle swpolygons[];
+extern s32 D_800A333C_A3F3C;
+extern Object *D_800A3340_A3F40;
+extern u8 *D_800A3344_A3F44;
+extern s32 D_800A3348_A3F48;
 #define EXPLOSION_BLAST_COUNT D_800A11B4_A1DB4
 #define EXPLOSION_BLASTS D_800F6B60_B17B0
 #define SHOCKWAVE_LUT_FLAG D_800A11B0_A1DB0
 #define SHOCKWAVE_SINCOS D_800F6B10_B1760
+#define EXPLOSION_D_333C D_800A333C_A3F3C
+#define EXPLOSION_D_3340 D_800A3340_A3F40
+#define EXPLOSION_D_3344 D_800A3344_A3F44
+#define EXPLOSION_D_3348 D_800A3348_A3F48
 #endif
 extern s32 explosionNoTypes;
 extern ExplosionStruct **explosionTypes;
 
 const char D_800AC3F0[] = "explosion %d out of range\n";
+
+void func_8002A7D8_2B3D8(Unk800F6B60 *blast, f32 dist, f32 dx, f32 dy, f32 dz, f32 *outX, f32 *outY, f32 *outZ);
+f32 func_8002A954_2B554(Unk800F6B60 *blast, ObjectHit *hit, f32 dist);
+#ifndef VERSION_kiosk
+s32 func_8002AA7C_2B67C(ObjectHit *hit, s32 damage);
+#else
+void func_8002AA7C_2B67C(ObjectHit *hit, s32 damage);
+#endif
+s32 func_8002AC3C_2B83C(CamLight_inner *obj, Unk800F6B60 *blast, f32 *outDistSq);
+void mizarExplosionCallBack(Object *obj, Unk800F6B60 *blast, f32 dist);
 
 void partInitTrigger(void *trigger, s32 triggerType, s32 particleType);
 void objFreeObject(Object *obj);
@@ -826,7 +855,281 @@ void explosionAddBlast(f32 arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, f32 arg
     var_v0->unk20 = arg7;
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/explosion/explosionHitTick.s")
+void explosionHitTick(s32 updateRate) {
+    f32 temp_f20;
+    s32 sp100;
+    s32 spFC;
+    Unk800F6B60 *var_s1;
+    #ifdef VERSION_kiosk
+    s32 var_s7;
+    #endif
+    s32 var_s5;
+    #ifndef VERSION_kiosk
+    s32 var_v1;
+    #endif
+    f32 var_f24;
+    f32 var_f22;
+    f32 var_f26;
+    f32 spE0;
+    f32 spDC;
+    f32 spD8;
+    f32 spD4;
+    f32 var_f28;
+    #ifndef VERSION_kiosk
+    f32 spCC;
+    ControlPlayer *temp_s0;
+    #endif
+    f32 var_f30;
+    Object_Racer *racer;
+    #ifdef VERSION_kiosk
+    s32 var_v1;
+    #endif
+    f32 spBC;
+    Vec3f *var_fp;
+    Object *temp_s2;
+    ObjectHit *temp_s3;
+    u8 *var_s4;
+    #ifndef VERSION_kiosk
+    s32 var_s7;
+    #else
+    /* kiosk matches only if 1 is assigned
+    to a variable before the Cosf call */
+    s32 flag;
+    #endif
+    Object **spA4;
+    f32 temp_f0;
+    Object_Racer *var_s6;
+    s16 temp_v0_2;
+
+    if (EXPLOSION_BLAST_COUNT > 0) {
+        spA4 = objGetObjList(&sp100, &spFC);
+        spBC = (f32) updateRate;
+        EXPLOSION_D_333C = 4;
+        EXPLOSION_D_3348 = 1;
+        EXPLOSION_D_3340 = NULL;
+        EXPLOSION_D_3344 = NULL;
+        if (sp100 < spFC) {
+            do {
+                temp_s2 = spA4[sp100];
+                sp100 += 1;
+                temp_s3 = temp_s2->unk4C;
+                if (temp_s2->segment.header->unk14 & 0x2000) {
+                    EXPLOSION_D_3340 = temp_s2;
+                    EXPLOSION_D_3344 = &temp_s2->segment.header->pad0[4];
+                    EXPLOSION_D_3348 = 1;
+                    var_s7 = -1U;
+                    var_s4 = NULL;
+                    switch (temp_s2->behaviorId) { /* switch 1; irregular */
+                        case 0xA6:     /* switch 1 */
+                        case 0xA7:     /* switch 1 */
+                            if (temp_s3 != NULL) {
+                                var_f28 = temp_s3->unk24;
+                                var_fp = &temp_s2->segment.trans.position;
+                                var_s7 = 1;
+                            }
+                            break;
+                        case 0x14: /* switch 1 */
+                            var_s6 = temp_s2->racer;
+                            if (var_s6 != NULL) {
+                                var_f28 = var_s6->unk4f;
+                                var_fp = &temp_s2->segment.trans.position;
+                                var_s7 = 1;
+                            }
+                            break;
+                        case 0x1:  /* switch 1 */
+                        case 0x18: /* switch 1 */
+                            if (temp_s3 != NULL) {
+                                var_f28 = temp_s3->unk24;
+                                #ifndef VERSION_kiosk
+                                spCC = temp_s3->unk28;
+                                #else
+                                var_f30 = temp_s3->unk28;
+                                #endif
+                                var_s7 = temp_s3->pad30;
+                                var_fp = (Vec3f *) &temp_s3->unkC;
+                            }
+                            break;
+                        case 0x4E: /* switch 1 */
+                        case 0x5B: /* switch 1 */
+                        case 0x74: /* switch 1 */
+                        case 0x84: /* switch 1 */
+                            var_s7 = 0xFF;
+                            break;
+                        case 0x6C: /* switch 1 */
+                            var_f28 = temp_s3->unk24;
+                            #ifndef VERSION_kiosk
+                            spCC = temp_s3->unk28;
+                            #else
+                            var_f30 = temp_s3->unk28;
+                            #endif
+                            var_s7 = temp_s3->pad30;
+                            var_fp = (Vec3f *) &temp_s3->unkC;
+                            break;
+                        default: /* switch 1 */
+                            var_s4 = temp_s2->unk7C;
+                            if (var_s4 != NULL) {
+                                var_f28 = 0;
+                                var_fp = &temp_s2->segment.trans.position;
+                                var_s7 = 1;
+                            }
+                            break;
+                    }
+                    if (var_s7 != -1U) {
+                        var_s1 = EXPLOSION_BLASTS;
+                        var_s5 = 0xF;
+                        do {
+                            if ((var_s1->unk1C > 0) && ((var_s4 == NULL) || (var_s1->unk1E & 1))) {
+                                if (var_s7 == 0xFF) {
+                                    var_f28 = 0;
+                                    var_v1 = func_8002AC3C_2B83C((CamLight_inner *) temp_s2, var_s1, &spD4);
+                                } else {
+                                    var_f24 = var_fp->f[0] - var_s1->unk0;
+                                    var_f22 = var_fp->f[1] - var_s1->unk4;
+                                    var_v1 = 0;
+                                    var_f26 = var_fp->f[2] - var_s1->unk8;
+                                    temp_f0 = var_s1->unkC + var_f28;
+                                    #ifndef VERSION_kiosk
+                                    if (var_s7 == 2) {
+                                        var_f30 = var_s1->unkC + spCC;
+                                    }
+                                    #endif
+                                    temp_f0 *= temp_f0;
+                                    spD4 = (var_f24 * var_f24) + (var_f26 * var_f26);
+                                    if (spD4 < temp_f0) {
+                                        spD4 += (var_f22 * var_f22);
+                                        #ifndef VERSION_kiosk
+                                        if (var_s7 != 2) {
+                                        #else
+                                        if (var_s7 == 1) {
+                                        #endif
+                                            if (spD4 < temp_f0) {
+                                                var_v1 = 1;
+                                            }
+                                        } else if ((-var_f30 < var_f22) && (var_f22 < var_f30)) {
+                                            var_v1 = 1;
+                                        }
+                                    }
+                                }
+                                if (var_v1 != 0) {
+                                    if (temp_s3 != NULL) {
+                                        temp_s3->unk3C = 0;
+                                    }
+                                    spD4 = sqrtf(spD4) - var_f28;
+                                    if (spD4 < 0.0f) {
+                                        spD4 = 0.0f;
+                                    }
+                                    temp_f20 = var_s1->unk14 * spBC;
+                                    switch (temp_s2->behaviorId) { /* switch 2; irregular */
+                                        case 0xA6:       /* switch 2 */
+                                        case 0xA7:       /* switch 2 */
+                                            temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                            temp_s3->unk6 -= (s32) temp_f20;
+                                            break;
+                                        case 0x14: /* switch 2 */
+                                            temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                            var_s6->animPathId[1] -=
+                                                (s32) temp_f20;
+                                            if (var_s6->animPathId[1] < 0) {
+                                                var_s6->animPathId[1] = 0;
+                                            }
+                                            break;
+                                        case 0x1: /* switch 2 */
+                                            spD4 = func_8002A954_2B554(var_s1, temp_s3, spD4);
+                                            temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                            if (temp_s3->unk6 >= 0x100) {
+                                                #ifndef VERSION_kiosk
+                                                temp_s0 = (ControlPlayer *) temp_s2->racer;
+                                                temp_s0->unk536 += func_8002AA7C_2B67C(temp_s3, (s32) temp_f20);
+                                                #else
+                                                func_8002AA7C_2B67C(temp_s3, (s32) temp_f20);
+                                                #endif
+                                                if (temp_s3->unk6 < 0x100) {
+                                                    if (var_s1->unk20 != 0) {
+                                                        hitPlayerKilledPlayer(var_s1->unk20, temp_s2);
+                                                    }
+                                                }
+                                            }
+                                            break;
+                                        case 0x18: /* switch 2 */
+                                            spD4 = func_8002A954_2B554(var_s1, temp_s3, spD4);
+                                            temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                            temp_v0_2 = mathDiffAngle(temp_s2->segment.trans.rotation.s[0],
+                                                                      Arctanf(var_f24, var_f26));
+                                            temp_s3->unk8_29 = (temp_v0_2 >= 0x4000) || (temp_v0_2 < -0x3FFF);
+                                            temp_v0_2 = temp_s3->unk6;
+                                            func_8002AA7C_2B67C(temp_s3, (s32) temp_f20);
+                                            if (temp_s3->unk6 <= 0) {
+                                                racer = temp_s2->racer;
+                                                if ((var_s1->unk1F != 0x64) && (temp_v0_2 > 0) &&
+                                                    !(racer->bit3)) {
+                                                    mainIncreaseWeaponKills(var_s1->unk1F);
+                                                }
+                                            }
+                                            break;
+                                        case 0x4E: /* switch 2 */
+                                        case 0x74: /* switch 2 */
+                                            if (temp_s2->unk5C != NULL) {
+                                                #ifdef VERSION_kiosk
+                                                flag = 1;
+                                                #endif
+                                                temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                                #ifndef VERSION_kiosk
+                                                temp_s2->unk5C->unk12A = 1;
+                                                #else
+                                                temp_s2->unk5C->unk12A = flag;
+                                                #endif
+                                                temp_s2->unk5C->unk130 = (s16) (temp_s2->unk5C->unk130 + (s32) temp_f20);
+                                            }
+                                            break;
+                                        case 0x5B: /* switch 2 */
+                                        case 0x84: /* switch 2 */
+                                            temp_f20 *= Cosf((s32) (var_s1->unk10 * spD4));
+                                            temp_s2->unk88 =
+                                                (s32) (temp_s2->unk88 +
+                                                       (s32) temp_f20);
+                                            break;
+                                        case 0x6C: /* switch 2 */
+                                            mizarExplosionCallBack(temp_s2, var_s1, temp_f20);
+                                            break;
+                                        default: /* switch 2 */
+                                            if (var_s4 != NULL) {
+                                                func_8002A7D8_2B3D8(var_s1, spD4, var_f24, var_f22, var_f26, &spE0,
+                                                                    &spDC, &spD8);
+                                                temp_s2->segment.unk1C = (f32) (temp_s2->segment.unk1C + spE0);
+                                                temp_s2->segment.unk20 = (f32) (temp_s2->segment.unk20 + spDC);
+                                                temp_s2->segment.unk24 = (f32) (temp_s2->segment.unk24 + spD8);
+                                                *var_s4 &= 0xFFFD;
+                                            }
+                                            break;
+                                    }
+                                }
+                                var_s1++;
+                            }
+                        } while (var_s5--);
+                    }
+                    EXPLOSION_D_3348 = 4;
+                }
+            } while (sp100 < spFC);
+        }
+        var_s1 = EXPLOSION_BLASTS;
+        /* IDO: requires one line to match */
+        // clang-format off
+        var_s5 = 0xF; do {
+        // clang-format on
+            if (var_s1->unk1C != 0) {
+                var_s1->unk1C = (s16) (var_s1->unk1C - updateRate);
+                var_s1->unk1E = (u8) (var_s1->unk1E & ~1);
+                if (var_s1->unk1C <= 0) {
+                    var_s1->unk1C = 0;
+                    EXPLOSION_BLAST_COUNT--;
+                } else {
+                    var_s1->unk14 = (f32) (var_s1->unk14 - (var_s1->unk18 * spBC));
+                }
+            }
+            var_s1++;
+        } while (var_s5--);
+    }
+}
 
 s32 explosionBlastHit(f32 arg0, f32 arg1, f32 arg2, f32 arg3, s32 arg4) {
     Unk800F6B60 *var_v0;
