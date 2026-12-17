@@ -221,7 +221,7 @@ void explosionStart(s16 arg0, s16 arg1, s16 arg2, s16 arg3, s32 arg4, s32 arg5) 
     temp_a0->unk0.z = arg3;
     temp_a0->unk50 = arg4;
     temp_a0->unk54 = arg5;
-    objSetupObject(temp_a0, 1);
+    objSetupObject((LevelObjectEntryCommon *) temp_a0, 1);
 }
 
 s32 objExplosionSetupTriggers(Object *arg0, u8 *arg1, ExplosionStruct *arg2) {
@@ -344,7 +344,6 @@ void explosionControl(Object *obj, s32 updateRate) {
     s32 spawnTime;
     s32 i;
 
-    hole = 0;
     exp = (Object_Explosion *) obj->racer;
     entry = exp->unk20;
     t.oldTimer = exp->unk0;
@@ -372,8 +371,7 @@ void explosionControl(Object *obj, s32 updateRate) {
                     shockSpawn->common.x = obj->segment.trans.x_position;
                     shockSpawn->common.y = obj->segment.trans.y_position;
                     shockSpawn->common.z = obj->segment.trans.z_position;
-                    // NOLINTNEXTLINE(clang-diagnostic-unused-value)
-                    exp->unk24[i] = (exp->unk24[i] + entry->unk24[i]) - (0, updateRate);
+                    exp->unk24[i] += (entry->unk24[i] - updateRate);
                     objSetupObject(&shockSpawn->common, 1);
                 } else {
                     exp->unk24[i] -= updateRate;
@@ -1381,7 +1379,6 @@ s32 func_8002AC3C_2B83C(CamLight_inner *arg0, Unk800F6B60 *arg1, f32 *arg2) {
         return 0;
     }
     temp_f18 = arg0->unk8;
-    sp24 = temp_t0;
     flag.v1 = 0;
     temp_sin = Sinf(-arg0->unk0.x);
     temp_v0 = &temp_t0->bbox;
