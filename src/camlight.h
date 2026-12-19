@@ -11,6 +11,15 @@
 
 #define MAX_CAMLIGHTS 50 
 
+typedef struct Unk8002AC3CBbox {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+} Unk8002AC3CBbox;
+
 typedef struct CamLight_inner2 {
     /* 0x00 */ char pad[0x2D];
     /* 0x2D */ u8 unk2D;
@@ -20,11 +29,13 @@ typedef struct CamLight_inner1 {
     /* 0x00 */ CamLight_inner2 *unk0;
     /* 0x04 */ char pad4[0x64];
     /* 0x68 */ Vec3f *unk68;
+    /* 0x6C */ char pad6C[0x20];
+    /* 0x8C */ Unk8002AC3CBbox bbox;
 } CamLight_inner1;
 
 typedef struct CamLight_inner {
     /* 0x00 */ Vec3s unk0;
-    /* 0x08 */ char pad8[0x4]; /* maybe part of unk0[3]? */
+    /* 0x08 */ f32 unk8;
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
