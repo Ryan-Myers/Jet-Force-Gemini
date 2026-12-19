@@ -377,6 +377,8 @@ typedef struct ObjectHeader {
   /* 0x25 */ s8 unk25;
              u8 pad26[0x20];
   /* 0x48 */ ObjectHeader48 *unk48;
+  /* 0x4C */ u8 pad4C[0x71 - 0x4C];
+  /* 0x71 */ s8 unk71;
 } ObjectHeader;
 
 /* Size: 0x018 bytes */
@@ -401,13 +403,14 @@ typedef struct ObjectTransform {
 typedef struct ObjectSegment {
   /* 0x0000 */ ObjectTransform trans;
   /* 0x0018 */ u8 pad18[0x4];
-  /* 0x001C */ f32 unk1C;
-  /* 0x0020 */ f32 unk20;
-  /* 0x0024 */ f32 unk24;
+  /* 0x001C */ f32 x_velocity;
+  /* 0x0020 */ f32 y_velocity;
+  /* 0x0024 */ f32 z_velocity;
   /* 0x0028 */ f32 unk28; /* animation value; sprDPset reads it as float bits */
   /* 0x002C */ u8 pad2C[0x39 - 0x2C];
   /* 0x0039 */ u8 opacity;
-  /* 0x003A */ u8 pad3A[0x3C - 0x3A];
+  /* 0x003A */ s8 unk3A;
+  /* 0x003B */ u8 pad3B[0x3C - 0x3B];
   /* 0x003C */ s32 unk3C;
   /* 0x0040 */ ObjectHeader *header;
 } ObjectSegment;
@@ -454,7 +457,8 @@ typedef struct ObjectHit {
     /* 0x30 */ u8 pad30;
     /* 0x31 */ s8 unk31;
     /* 0x32 */ s16 unk32;
-    /* 0x34 */ u8 pad34[0x8];
+    /* 0x34 */ f32 mass;
+    /* 0x38 */ u8 pad38[0x4];
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ ObjectHitSphere *unk40;
 } ObjectHit;
@@ -462,8 +466,12 @@ typedef struct ObjectHit {
 typedef struct Object5C {
     /* 0x0000 */ u8 pad00[0x12A];
     /* 0x012A */ u8 unk12A;
-    /* 0x012B */ u8 pad12B[0x5];
+    /* 0x012B */ u8 pad12B;
+    /* 0x012C */ s16 unk12C;
+    /* 0x012E */ s16 unk12E;
     /* 0x0130 */ s16 unk130;
+    /* 0x0132 */ u8 unk132;
+    /* 0x0133 */ s8 unk133;
 } Object5C;
 
 typedef struct Object {
@@ -1017,7 +1025,10 @@ typedef struct LevelHeader {
     };
     /* 0xE8 */ s16 unkE8;
     /* 0xEA */ s16 unkEA;
-    /* 0xEC */ u8 padEC[0xB];
+    /* 0xEC */ u8 padEC[0x2];
+    /* 0xEE */ s16 unkEE;
+    /* 0xF0 */ s16 unkF0;
+    /* 0xF2 */ u8 padF2[0x5];
     /* 0xF7 */ u8 unkF7;
     /* 0xF8 */ u8 padF8[9];
     /* 0x101 */ u8 unk101;

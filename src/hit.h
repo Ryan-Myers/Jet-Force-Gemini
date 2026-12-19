@@ -9,4 +9,7 @@ void hitReset(void);
 
 void hitPlayerKilledPlayer(s32, Object*);
 
+Object **hitGetHitModels(s32 *count);
+void hitModelInit(Object *obj);
+
 #endif

@@ -1049,9 +1049,9 @@ void explosionHitTick(s32 updateRate) {
                                         if (var_s4 != NULL) {
                                             func_8002A7D8_2B3D8(var_s1, spD4, var_f24, var_f22, var_f26, &spE0, &spDC,
                                                                 &spD8);
-                                            temp_s2->segment.unk1C = (f32) (temp_s2->segment.unk1C + spE0);
-                                            temp_s2->segment.unk20 = (f32) (temp_s2->segment.unk20 + spDC);
-                                            temp_s2->segment.unk24 = (f32) (temp_s2->segment.unk24 + spD8);
+                                            temp_s2->segment.x_velocity = (f32) (temp_s2->segment.x_velocity + spE0);
+                                            temp_s2->segment.y_velocity = (f32) (temp_s2->segment.y_velocity + spDC);
+                                            temp_s2->segment.z_velocity = (f32) (temp_s2->segment.z_velocity + spD8);
                                             *var_s4 &= 0xFFFD;
                                         }
                                         break;
