@@ -14,7 +14,9 @@ typedef struct ControlPlayer {
     /* 0x0F8 */ s16 playerTiltList; // Type unknown
     /* 0x0FA */ u8 padFA[0x194 - 0xFA];
     /* 0x194 */ u8 gravityDisabled;
-    /* 0x195 */ u8 pad195[0x575 - 0x195];
+    /* 0x195 */ u8 pad195[0x536 - 0x195];
+    /* 0x536 */ s16 unk536;
+    /* 0x538 */ u8 pad538[0x575 - 0x538];
     /* 0x575 */ s8 gravityScaleIndex;
 } ControlPlayer;
 

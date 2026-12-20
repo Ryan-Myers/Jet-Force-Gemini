@@ -59,5 +59,8 @@ s32 camGetNo(void);
 u8 camGetWaterLine(s32 arg0);
 void camGetWindowLimits(s32, s32, s32*, s32*, u32*, u32*);
 void camStandardOrtho(Gfx**, Mtx**);
+void camUseShake(void);
+void camIgnoreShake(void);
+void camScreenShake(f32, f32, f32, f32, f32);
 
 #endif
