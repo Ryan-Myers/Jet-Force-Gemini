@@ -4,6 +4,7 @@
 /* Note: Structs are not complete, take them with a grain of salt. */
 #include <ultra64.h>
 #include "gbi.h"
+#include "types.h"
 
 //Size: 0x538
 typedef struct Game {
@@ -441,10 +442,19 @@ typedef struct ObjectHitSphere {
 typedef struct ObjectHit {
     /* 0x00 */ u8 pad00[6];
     /* 0x06 */ s16 unk6;
-    /* 0x08 */ s32 pad8_31 : 1;
-    /*      */ s32 unk8_30 : 1;
-    /*      */ u32 unk8_29 : 1;
-    /*      */ s32 pad8_0 : 29;
+    union {
+        struct {
+            /* 0x08 */ s32 pad8_31 : 1;
+            /*      */ s32 unk8_30 : 1;
+            /*      */ u32 unk8_29 : 1;
+            /*      */ s32 pad8_0 : 29;
+        };
+        struct {
+            /* 0x08 */ u8 unk8;
+            /* 0x09 */ u8 flags;
+            /* 0x0A */ u16 unkA;
+        };
+    };
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
@@ -464,15 +474,30 @@ typedef struct ObjectHit {
 } ObjectHit;
 
 typedef struct Object5C {
-    /* 0x0000 */ u8 pad00[0x12A];
+    /* 0x0000 */ Matrix unk00[2];
+    /* 0x0080 */ Matrix unk80[2];
+    /* 0x0100 */ f32 unk100[3];
+    /* 0x010C */ f32 unk10C[3];
+    /* 0x0118 */ f32 unk118;
+    /* 0x011C */ f32 unk11C;
+    /* 0x0120 */ f32 unk120;
+    /* 0x0124 */ s16 unk124;
+    /* 0x0126 */ s16 unk126;
+    /* 0x0128 */ s16 unk128;
     /* 0x012A */ u8 unk12A;
-    /* 0x012B */ u8 pad12B;
+    /* 0x012B */ u8 unk12B;
     /* 0x012C */ s16 unk12C;
     /* 0x012E */ s16 unk12E;
     /* 0x0130 */ s16 unk130;
     /* 0x0132 */ u8 unk132;
     /* 0x0133 */ s8 unk133;
 } Object5C;
+
+typedef struct Object_DamageCrate {
+    /* 0x00 */ s16 health;
+    /* 0x02 */ u8 pad02[0x1C - 0x02];
+    /* 0x1C */ s32 unk1C;
+} Object_DamageCrate;
 
 typedef struct Object {
   /* 0x0000 */ ObjectSegment segment;
@@ -1111,17 +1136,12 @@ typedef struct ObjectLight {
 
 /* Size: 0xA0 bytes */
 typedef struct MultiPlayer {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;
-    /* 0x04 */ s16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ u8 pad10[2];
+    /* 0x00 */ u16 unk0[4];
+    /* 0x08 */ u16 unk8[4];
+    /* 0x10 */ s16 unk10;
     /* 0x12 */ u8 playerCharacter;
-    /* 0x13 */ u8 pad13[0xA0 - 0x13];
+    /* 0x13 */ s8 unk13;
+    /* 0x14 */ u8 pad14[0xA0 - 0x14];
 } MultiPlayer;
 
 /* Size: 0x76 bytes */

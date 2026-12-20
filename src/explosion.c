@@ -9,7 +9,7 @@
 #include "objects.h"
 #include "textures.h"
 
-typedef struct {
+typedef struct ExplosionBlast {
     /* 0x00 */ f32 x;
     /* 0x04 */ f32 y;
     /* 0x08 */ f32 z;
@@ -20,7 +20,7 @@ typedef struct {
     /* 0x1C */ s16 lifetime;
     /* 0x1E */ u8 flags;
     /* 0x1F */ s8 weaponType;
-    /* 0x20 */ s32 owner;
+    /* 0x20 */ Object *owner;
 } ExplosionBlast;                // size = 0x24
 
 typedef struct Object_Shockwave {
