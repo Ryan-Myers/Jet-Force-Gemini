@@ -5,6 +5,7 @@
 #include "math/math.h"
 #include "memory.h"
 #include "menu.h"
+#include "models.h"
 #include "objects.h"
 #include "track.h"
 
@@ -23,15 +24,9 @@ extern MemoryPoolSlot *D_801054D0;
 
 #define HIT_D_47F8 D_801054C8
 #define HIT_D_47FC D_801054CC
-// #define HIT_D_4808 D_801054D8
-// #define HIT_D_4C68 D_80105938
-// #define HIT_D_4CA4 D_80105974
-// #define HIT_D_4DF8 D_80105AC8
 #define HIT_EDGE_BUFFER D_801054D0
-// #define HIT_EDGE_COUNT D_801054D4
 #define HIT_MODEL_COUNT D_801054B0
 #define HIT_MODELS D_801054B4
-// #define HIT_POLY_COUNT D_801054C0
 #define HIT_POLYS D_801054C4
 #define HIT_COLLIDE_OBJS D_801054B8
 #define HIT_VECTOR_OBJS D_801054BC
@@ -48,15 +43,9 @@ extern MemoryPoolSlot *D_80104800_B1770;
 
 #define HIT_D_47F8 D_801047F8_B1768
 #define HIT_D_47FC D_801047FC_B176C
-// #define HIT_D_4808 D_80104808_B1778
-// #define HIT_D_4C68 D_80104C68_B1BD8
-// #define HIT_D_4CA4 D_80104CA4_B1C14
-// #define HIT_D_4DF8 D_80104DF8_B1D68
 #define HIT_EDGE_BUFFER D_80104800_B1770
-// #define HIT_EDGE_COUNT D_80104804_B1774
 #define HIT_MODEL_COUNT D_801047E0_B1750
 #define HIT_MODELS D_801047E4_B1754
-// #define HIT_POLY_COUNT D_801047F0_B1760
 #define HIT_POLYS D_801047F4_B1764
 #define HIT_COLLIDE_OBJS D_801047E8_B1758
 #define HIT_VECTOR_OBJS D_801047EC_B175C
@@ -95,9 +84,69 @@ void hitFree(void) {
 
 #pragma GLOBAL_ASM("asm/nonmatchings/hit/hitInitObjectHit.s")
 
+/* TODO: replace with matched function below */
+void func_8007A018_7AC18(Object *obj, ObjectHit *hit);
 #pragma GLOBAL_ASM("asm/nonmatchings/hit/func_8007A018_7AC18.s")
 
-#pragma GLOBAL_ASM("asm/nonmatchings/hit/func_8007A324_7AF24.s")
+void func_8007A324_7AF24(Object *obj, ObjectHit *hit) {
+    ObjectHitSphere *sphere;
+    f32 *pos;
+    Vec3f v;
+    ModelHitSphere *sphereDef;
+    s32 count;
+    ModelInstance_JFG *instance;
+    ObjectModel_JFG *model;
+    Vertex *vert;
+    f32 radius;
+
+    if (hit->unk32 != 0) {
+        count = hit->unk32;
+        if (obj->unk4A == 0xE6) {
+            return;
+        }
+        sphere = hit->unk40;
+        instance = obj->models[0];
+        model = instance->objModel;
+        pos = instance->unk70;
+        sphereDef = model->hitSpheres;
+        do {
+            sphere->unkA = (u16) (sphere->unkA & ~0x60);
+            sphere->unk18 = (f32) sphere->unkC;
+            sphere->unk1C = (f32) sphere->unk10;
+            sphere->unk20 = (f32) sphere->unk14;
+            if (model->unk4E != 0) {
+                sphere->unkC = pos[0];
+                sphere->unk10 = pos[1];
+                sphere->unk14 = pos[2];
+                pos += 3;
+            } else {
+                vert = &instance->vtx[sphereDef->vertexIndex];
+                v.f[0] = (f32) vert->x;
+                v.f[1] = (f32) vert->y;
+                v.f[2] = (f32) vert->z;
+                mathOneFloatRPY(&obj->segment.trans.rotation, &v);
+                sphere->unkC = (f32) (v.f[0] + obj->segment.trans.x_position);
+                sphere->unk10 = (f32) (v.f[1] + obj->segment.trans.y_position);
+                sphere->unk14 = (f32) (v.f[2] + obj->segment.trans.z_position);
+            }
+            count--;
+            if (sphere->unk30_31) {
+                radius = sphereDef->radius * obj->segment.trans.scale;
+                sphere->unk24 = radius;
+                sphere->unk28 = radius;
+                sphere->unk30_31 = 0;
+                sphere->unk18 = (f32) sphere->unkC;
+                sphere->unk1C = (f32) sphere->unk10;
+                sphere->unk20 = (f32) sphere->unk14;
+            }
+            sphere++;
+            sphereDef++;
+        } while (count > 0);
+        if (obj->behaviorId == 1) {
+            func_8007A018_7AC18(obj, hit);
+        }
+    }
+}
 
 #pragma GLOBAL_ASM("asm/nonmatchings/hit/hitUpdate.s")
 

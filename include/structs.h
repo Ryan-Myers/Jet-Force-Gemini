@@ -423,13 +423,16 @@ typedef struct ObjectSegment1 {
 } ObjectSegment1;      /* size = 0x2C */
 
 typedef struct ObjectHitSphere {
-    /* 0x00 */ u8 pad00[0xC];
+    /* 0x00 */ u8 pad00[0xA];
+    /* 0x0A */ u16 unkA;
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
-    /* 0x18 */ u8 pad18[0xC];
+    /* 0x18 */ f32 unk18;
+    /* 0x1C */ f32 unk1C;
+    /* 0x20 */ f32 unk20;
     /* 0x24 */ f32 unk24;
-    /* 0x28 */ u8 pad28[4];
+    /* 0x28 */ f32 unk28;
     /* 0x2C */ s16 unk2C;
     /* 0x2E */ u8 pad2E;
     /* 0x2F */ u8 unk2F;
@@ -471,7 +474,7 @@ typedef struct ObjectHit {
     /* 0x38 */ u8 pad38[0x4];
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ ObjectHitSphere *unk40;
-} ObjectHit;
+} ObjectHit; // size 0x44 bytes
 
 typedef struct Object5C {
     /* 0x0000 */ Matrix unk00[2];
@@ -491,7 +494,7 @@ typedef struct Object5C {
     /* 0x0130 */ s16 unk130;
     /* 0x0132 */ u8 unk132;
     /* 0x0133 */ s8 unk133;
-} Object5C;
+} Object5C; // size 0x134 bytes
 
 typedef struct Object_DamageCrate {
     /* 0x00 */ s16 health;
@@ -509,7 +512,10 @@ typedef struct Object {
   /* 0x005C */ Object5C *unk5C;
   /* 0x0060 */ u8 pad60[0x8];
   /* 0x0068 */ Object_Racer *racer; //Object_64 in DKR.
-  /* 0x006C */ struct TextureSprite **sprites;
+  union {
+      /* 0x006C */ struct TextureSprite **sprites;
+      /* 0x006C */ struct ModelInstance_JFG **models;
+  };
   /* 0x0070 */ u8 *unk70;
   /* 0x0074 */ s32 *unk74;
   /* 0x0078 */ u8 pad78[0x4];
@@ -519,7 +525,7 @@ typedef struct Object {
   /* 0x0088 */ s32 unk88;
   /* 0x008C */ u8 pad8C[0x14];
   /* 0x00A0 */ u8 unkA0;
-} Object;
+} Object; // size 0xA4 bytes
 
 typedef struct VertexPosition {
 /* 0x00 */ s16 x;
