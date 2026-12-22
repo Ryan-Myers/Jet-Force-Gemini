@@ -3,6 +3,9 @@
 #include "enums.h"
 #include "textures.h"
 
+extern Gfx D_A6E98[];
+extern s8 D_800A6EE0_A7AE0[];
+
 void fontSetWindow0(s32 width, s32 height) {
     Window->x2 = width - 1;
     Window->y2 = height - 1;
@@ -484,12 +487,71 @@ void fontStringAddNumber(char **outString, s32 number) {
     *outString = ret;
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontWindowsDraw.s")
+void fontWindowsDraw(Gfx **dList, Mtx **mat, Vertex **verts) {
+    s32 i;
+
+    for (i = 1; i < WINDOW_COUNT; i++) {
+        if (Window[i].flags & WINDOW_OPEN) {
+            fontWindowDraw(dList, NULL, NULL, i);
+        }
+    }
+}
 
 // render_fill_rectangle
 #pragma GLOBAL_ASM("asm/nonmatchings/font/func_80070DE4_719E4.s")
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontWindowDraw.s")
+void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID) {
+    DialogueBoxBackground *window;
+    s32 i;
+    DialogueTextElement *textElement;
+    s32 left;
+    s32 top;
+    s32 right;
+    s32 bottom;
+
+    window = &Window[dialogueBoxID];
+    if (window->backgroundColourA != 0) {
+        gSPDisplayList((*dList)++, D_800A6E30_A7A30);
+        gDPSetPrimColor((*dList)++, 0, 0, D_800A6EA8_A7AA8, D_800A6EAC_A7AAC, D_800A6EB0_A7AB0, 0);
+        gDkrDmaDisplayList((*dList)++, D_A6E98, 2);
+        gDPSetEnvColor((*dList)++, 0, 0, 0, 0);
+        if (window->x2 - window->x1 < 10 || window->y2 - window->y1 < 10) {
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 - 2, window->x2 + 2, window->y2 + 2);
+        } else {
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 + 2, window->x1 + 2, window->y2 - 2);
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 - 2, window->x2 + 2, window->y1 + 2);
+            func_80070DE4_719E4(dList, window->x2 - 2, window->y1 + 2, window->x2 + 2, window->y2 - 2);
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y2 - 2, window->x2 + 2, window->y2 + 2);
+        }
+        gDPPipeSync((*dList)++);
+        gDPSetEnvColor((*dList)++, window->backgroundColourR, window->backgroundColourG, window->backgroundColourB, window->backgroundColourA);
+
+        for (i = 0; D_800A6EE0_A7AE0[i] >= 0; i += 5) {
+            left = window->x1 + D_800A6EE0_A7AE0[i];
+            top = D_800A6EE0_A7AE0[i + 1] ? D_800A6EE0_A7AE0[i + 2] + window->y2 : D_800A6EE0_A7AE0[i + 2] + window->y1;
+            right = window->x2 - D_800A6EE0_A7AE0[i];
+            bottom = D_800A6EE0_A7AE0[i + 3] ? D_800A6EE0_A7AE0[i + 4] + window->y2 : D_800A6EE0_A7AE0[i + 4] +window->y1;
+            func_80070DE4_719E4(dList, left, top, right, bottom);
+        }
+        gDPPipeSync((*dList)++);
+    }
+    for (textElement = (DialogueTextElement *) window->textBox; textElement != NULL; textElement = (DialogueTextElement *) textElement->nextBox) {
+        window->xpos = textElement->posX + textElement->offsetX;
+        window->ypos = textElement->posY + textElement->offsetY;
+        window->textColourR = textElement->textColourR;
+        window->textColourG = textElement->textColourG;
+        window->textColourB = textElement->textColourB;
+        window->textColourA = textElement->textColourA;
+        window->textBGColourR = textElement->textBGColourR;
+        window->textBGColourG = textElement->textBGColourG;
+        window->textBGColourB = textElement->textBGColourB;
+        window->textBGColourA = textElement->textBGColourA;
+        window->opacity = textElement->opacity;
+        window->font = textElement->font;
+        func_8007128C_71E8C(textElement->text, combineBuffer, textElement->number);
+        func_8006FD98_70998(dList, window, combineBuffer, 0);
+    }
+}
 
 void fontStringAddNumber(char **outString, s32 number);
 // parse_string_with_number
