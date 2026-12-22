@@ -70,6 +70,9 @@ extern s32 D_800A6EB4_A7AB4[9];
 // };
 
 extern Gfx D_800A6E30_A7A30[7];
+extern Gfx D_800A6E68_A7A68[];
+extern Gfx D_800A6E78_A7A78[];
+extern Gfx D_800A6E88_A7A88[];
 extern u32 D_A7858; //Font asset location?
 extern u32 D_A7318; //Font asset location?
 extern u32 *cache;
@@ -79,17 +82,45 @@ extern DialogueTextElement String[]; //Sizeof(32)?
 //dDialogueBoxBegin?
 extern char D_800A6F04_A7B04[100];
 
-/* Size: 10 bytes */
+/* Size: 0x10 bytes */
+typedef struct CacheLine {
+    /* 0x00 */ u8 font;
+    /* 0x01 */ u8 character;
+    /* 0x02 */ u16 offset;
+    /* 0x04 */ u8 state;
+    /* 0x05 */ u8 blocksRemaining;
+    /* 0x06 */ u16 image1Offset;
+    /* 0x08 */ u16 image2Offset;
+    /* 0x0A */ u8 left;
+    /* 0x0B */ u8 top;
+    /* 0x0C */ u8 right;
+    /* 0x0D */ u8 bottom;
+    /* 0x0E */ u8 unkE;
+    /* 0x0F */ u8 padF;
+} CacheLine;
+
+/* Size: 0x10 bytes */
+typedef struct FontCharHeader {
+    /* 0x00 */ u16 image1Offset;
+    /* 0x02 */ u16 image2Offset;
+    /* 0x04 */ u8 left;
+    /* 0x05 */ u8 top;
+    /* 0x06 */ u8 right;
+    /* 0x07 */ u8 bottom;
+    /* 0x08 */ u8 unk8;
+    /* 0x09 */ u8 pad9[0x7];
+} FontCharHeader;
+
+/* Size: 0x10 bytes */
 typedef struct FontCharDataAlt {
-    u8 textureID; // Texture Pointer Index?
-    u8 ulx; // Upper Left Corner? Maybe only used when FontData->unk20 is 0 for some reason.
-    u8 width; // Font Char Width?
-    u8 height; // Font Char Height?
-    u8 s; // Upper left coordinate for the texture derived from X?
-    u8 t; // Upper left coordinate for the texture derived from Y?
-    u8 lrx; // Related to the lower right X Coordinate.
-    u8 lry; // Related to the lower right Y Coordinate.
-    u8 pad[8];
+    /* 0x00 */ u8 textureWidth;
+    /* 0x01 */ u8 textureHeight;
+    /* 0x02 */ u8 defaultWidth; // used when a character has no dxTable entry
+    /* 0x03 */ u8 defaultHeight; // line spacing, returned by fontYSpacing
+    /* 0x04 */ s32 offset; // where the font's data starts in ROM
+    /* 0x08 */ s16 bytesPerChar; // size of each character's image, in bytes
+    /* 0x0A */ u16 textureFmt;
+    /* 0x0C */ Gfx *dList;
 } FontCharDataAlt;
 extern FontCharDataAlt *Font;
 
@@ -122,12 +153,12 @@ void fontWindowsDraw(Gfx **dList, Mtx **mat, Vertex **verts);
 void func_80070DE4_719E4(Gfx **dList, s32 ulx, s32 uly, s32 lrx, s32 lry);
 void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID);
 void func_8007128C_71E8C(char *input, char *output, s32 number);
-void fontCreateDisplayList(Gfx *dList, Asset46 *asset, s32 width, s32 height);
+void fontCreateDisplayList(FontCharDataAlt *fontData);
 void fontConvertString(char *inString, char *outString);
 u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString);
 u8 fontYSpacing(s32 font);
 
 void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, AlignmentFlags alignmentFlags);
-void *func_80071388_71F88(u8); //returns cacheline?
+CacheLine *func_80071388_71F88(u8 character);
 
 #endif

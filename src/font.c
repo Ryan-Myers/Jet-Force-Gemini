@@ -2,10 +2,13 @@
 #include "common.h"
 #include "enums.h"
 #include "gameVi.h"
+#include "memory.h"
+#include "pi.h"
 #include "textures.h"
 
 extern Gfx D_A6E98[];
 extern s8 D_800A6EE0_A7AE0[];
+extern CacheLine *cacheLine;
 
 void fontSetWindow0(s32 width, s32 height) {
     Window->x2 = width - 1;
@@ -239,7 +242,7 @@ s32 fontStringWidth(char *text, s32 font, s32 convertString) {
         text = convertBuffer;
     }
     total = 0;
-    width = fontData->width;
+    width = fontData->defaultWidth;
     while (*text != 0) {
         character = *text;
         text++;
@@ -361,10 +364,10 @@ void *fontWindowAddStringXY(s32 windowId, s32 posX, s32 posY, char *text, s32 nu
                 }
             }
             if (flags & VERT_ALIGN_BOTTOM) {
-                posY = (posY - fontData->ulx) + 1;
+                posY = (posY - fontData->textureHeight) + 1;
             }
             if (flags & VERT_ALIGN_MIDDLE) {
-                posY -= fontData->ulx >> 1;
+                posY -= fontData->textureHeight >> 1;
             }
         }
         if (Window[windowId].textBox == NULL) {
@@ -569,9 +572,134 @@ void func_8007128C_71E8C(char *input, char *output, s32 number) {
     } while (currentChar);
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/func_80071388_71F88.s")
+CacheLine *func_80071388_71F88(u8 character) {
+    FontCharDataAlt *font;
+    CacheLine *line;
+    s32 fontNumber;
+    s32 i;
+    u32 saved[8];
+    FontCharHeader *header;
+    s32 count;
+    s32 blocksNeeded;
+    s32 romOffset;
+    CacheLine *found;
+    u32 *data;
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontCreateDisplayList.s")
+    fontNumber = fontInUse;
+    font = &Font[fontNumber];
+    found = NULL;
+    line = cacheLine;
+    
+    for (i = 0; i < 256 && found == NULL; i++, line++) {
+        if (line->font == fontNumber && line->character == character) {
+            found = line;
+        }
+    }
+    if (found) {
+        line = found;
+        do {
+            i = line->blocksRemaining;
+            line->state = 2;
+            line++;
+        } while (i != 0);
+        return found;
+    }
+    line = cacheLine;
+    blocksNeeded = (font->bytesPerChar + 0x6F) / 128U;
+    for (i = 0, count = 0; i < 256 && count != blocksNeeded; i++, line++) {
+        if (line->state == 0) {
+            if (count == 0) {
+                found = line;
+            }
+            count++;
+        } else {
+            count = 0;
+        }
+    }
+    if (count == blocksNeeded) {
+        line = found;
+        for (i = blocksNeeded - 1; i >= 0; i--) {
+            blocksNeeded = line->blocksRemaining;
+            line->blocksRemaining = i;
+            line->font = fontNumber;
+            line->character = character;
+            line->state = 2;
+            line++;
+        }
+        while (blocksNeeded != 0) {
+            blocksNeeded = line->blocksRemaining;
+            line->font = 0xFF;
+            line->blocksRemaining = 0;
+            line++;
+        }
+        header = (FontCharHeader *) ((u8 *) cache + found->offset - 0x10);
+        romOffset = font->offset + (character * font->bytesPerChar);
+        data = (u32 *) header;
+        for (i = 0; i < sizeof(*header) / sizeof(u32); i++) {
+            saved[i] = data[i];
+        }
+        piRomLoadSection(0x3B, header, romOffset, font->bytesPerChar);
+        found->image1Offset = found->offset + header->image1Offset - 0x10;
+        found->image2Offset = found->offset + header->image2Offset - 0x10;
+        found->left = header->left;
+        found->top = header->top;
+        found->right = header->right;
+        found->bottom = header->bottom;
+        found->unkE = header->unk8;
+        for (i = 0; i < sizeof(FontCharHeader) / sizeof(u32); i++) {
+            data[i] = saved[i];
+        }
+    } else {
+        found = NULL;
+    }
+    return found;
+}
+
+void fontCreateDisplayList(FontCharDataAlt *fontData) {
+    Gfx *write;
+    Gfx *draw;
+
+    write = (Gfx *) mmAlloc(sizeof(Gfx) * 16, COLOUR_TAG_RED);
+    fontData->dList = write;
+
+    if (write != NULL) {
+        draw = D_800A6E68_A7A68;
+        switch (fontData->textureFmt) {
+            case 4:
+                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_16b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                gDPLoadMultiBlock_4bS(write++, cache, 0x100, 1, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                draw = D_800A6E78_A7A78;
+                break;
+            case 2:
+                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_32b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 3:
+                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_16b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 1:
+                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_IA, G_IM_SIZ_8b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 0:
+                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_IA, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 5:
+                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 6:
+                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_I, G_IM_SIZ_8b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                break;
+            case 7:
+                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                draw = D_800A6E88_A7A88;
+                break;
+        }
+        write->words.w0 = draw[0].words.w0;
+        write->words.w1 = draw[0].words.w1;
+        write++;
+        write->words.w0 = draw[1].words.w0;
+        write->words.w1 = draw[1].words.w1;
+    }
+}
 
 // char D_800A6F04_A7B04[] = {
 //     0x0F, 0x34, 0x0A, 0x36, 0x02, 0x06, 0x0D, 0x37, 0x03, 0x04, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D,
@@ -622,7 +750,7 @@ u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString) {
             if (character == 0x80 && text[1] == 15) {
                 text += 2;
                 if (!firstWord) {
-                    wordWidth += Font[font].width;
+                    wordWidth += Font[font].defaultWidth;
                 }
             } else if (!character) {
                 isEnd = TRUE;
@@ -661,5 +789,5 @@ u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString) {
 }
 
 u8 fontYSpacing(s32 font) {
-    return Font[font].height;
+    return Font[font].defaultHeight;
 }
