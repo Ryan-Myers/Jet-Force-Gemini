@@ -1,6 +1,7 @@
 #include "font.h"
 #include "common.h"
 #include "enums.h"
+#include "gameVi.h"
 #include "textures.h"
 
 extern Gfx D_A6E98[];
@@ -223,59 +224,37 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
 #pragma GLOBAL_ASM("asm/nonmatchings/font/func_8006FD98_70998.s")
 #endif
 
-#ifdef NON_EQUIVALENT
-typedef struct FontJpSpacing {
-    u8 spacing[256]; // 256 characters in the japanese font
-} FontJpSpacing;
-// Japanese Font Header, 0x10 bytes
-// Asset45 contains 4 font headers.
-typedef struct FontData_JP {
-    u8 unk0;
-    u8 x;
-    u8 y;
-    u8 charWidth;
-    u8 height;
-    u8 pad[3];
-    s32 offsetToData;
-    s32 bytesPerCharacter;
-} FontData_JP;
-
-FontData_JP *dxTable;
 s32 fontStringWidth(char *text, s32 font, s32 convertString) {
-    FontCharDataAlt *currentFontSpacing;
-    FontData_JP *currentFont;
-    s32 glyphIndex;
-    s32 length;
-    s32 retLength;
-    char currentChar;
+    s32 total;
+    u8 width;
+    s32 character;
+    u8 *widthTable;
+    u8 charWidth;
+    FontCharDataAlt *fontData;
 
-    // do {
-    //     currentChar = *input++;
-
-    currentFont = (&dxTable)[font];
-    currentFontSpacing = &Font[font];
+    fontData = &Font[font];
+    widthTable = dxTable[font];
     if (convertString) {
         fontConvertString(text, convertBuffer);
         text = convertBuffer;
     }
-    retLength = 0;
-    do {
-        length += currentFont->charWidth;
-        if (*text & 0x80) {
-            glyphIndex = (text[1] & 0xFF) | ((text[0] & 0x7F) << 8);
-            text += 2;
-            if ((glyphIndex == 0) || (glyphIndex == 15)) {
-                length += currentFont->charWidth;
+    total = 0;
+    width = fontData->width;
+    while (*text != 0) {
+        character = *text;
+        text++;
+        charWidth = width;
+        if (character &0x80) {
+            character = *text;
+            text++;
+            if (character != 0 && character != 15) {
+                charWidth = widthTable[character];
             }
         }
-        text++;
-        retLength += length;
-    } while (*text != '\0');
-    return retLength;
+        total += charWidth;
+    }
+    return total;
 }
-#else
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontStringWidth.s")
-#endif
 
 /**
  * Sets the position and size of the current Window.
@@ -498,7 +477,21 @@ void fontWindowsDraw(Gfx **dList, Mtx **mat, Vertex **verts) {
 }
 
 // render_fill_rectangle
-#pragma GLOBAL_ASM("asm/nonmatchings/font/func_80070DE4_719E4.s")
+void func_80070DE4_719E4(Gfx **dList, s32 ulx, s32 uly, s32 lrx, s32 lry) {
+    u32 width;
+    u32 height;
+
+    viGetCurrentSize((s32 *) &width, (s32 *) &height);
+    if (lrx >= 0 && ulx < width && lry >= 0 && uly < height) {
+        if (ulx < 0) {
+            ulx = 0;
+        }
+        if (uly < 0) {
+            uly = 0;
+        }
+        gDPFillRectangle((*dList)++, ulx, uly, lrx, lry);
+    }
+}
 
 void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID) {
     DialogueBoxBackground *window;
@@ -606,7 +599,66 @@ void fontConvertString(char *inString, char *outString) {
     } while (currentChar);
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontGetLine.s")
+u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString) {
+    s32 width;
+    s32 firstWord;
+    s32 lineFull;
+    s32 isEnd;
+    s32 wordFound;
+    s32 wordWidth;
+    char *wordStart;
+    u8 character;
+
+    width = 0;
+    firstWord = TRUE;
+    lineFull = FALSE;
+    isEnd = FALSE;
+    while (!lineFull && !isEnd) {
+        wordFound = FALSE;
+        wordWidth = 0;
+        wordStart = text;
+        do {
+            character = *text;
+            if (character == 0x80 && text[1] == 15) {
+                text += 2;
+                if (!firstWord) {
+                    wordWidth += Font[font].width;
+                }
+            } else if (!character) {
+                isEnd = TRUE;
+            } else if (character != 0x80) {
+                text++;
+            } else {
+                wordFound = TRUE;
+            }
+        } while (!wordFound && !isEnd);
+        if (firstWord) {
+            firstWord = FALSE;
+            if (isEnd) {
+                return NULL;
+            }
+            *outString = text;
+        }
+        while (*text == 0x80 && text[1] != 15) {
+            wordWidth += dxTable[font][text[1]];
+            text += 2;
+        }
+        width += wordWidth;
+        if (width > arg2) {
+            lineFull = TRUE;
+            width -= wordWidth;
+            text = wordStart;
+        }
+        if (*text == 0) {
+            isEnd = TRUE;
+        }
+    }
+    if (text == *outString) {
+        return NULL;
+    } else {
+        return text;
+    }
+}
 
 u8 fontYSpacing(s32 font) {
     return Font[font].height;

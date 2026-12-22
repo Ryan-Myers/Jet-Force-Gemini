@@ -73,7 +73,7 @@ extern Gfx D_800A6E30_A7A30[7];
 extern u32 D_A7858; //Font asset location?
 extern u32 D_A7318; //Font asset location?
 extern u32 *cache;
-extern u8 *dxTable;
+extern u8 *dxTable[];
 extern u8 squash;
 extern DialogueTextElement String[]; //Sizeof(32)?
 //dDialogueBoxBegin?
