@@ -64,6 +64,11 @@ void fontPrintWindowXY(Gfx **displayList, s32 windowId, s32 xpos, s32 ypos, char
     }
 }
 
+// render_text_string
+/**
+ * Loops through a string, then draws each character onscreen.
+ * Will also draw a fillrect if text backgrounds are enabled.
+ */
 void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, AlignmentFlags alignmentFlags) {
     s32 savedFont;
     s32 xpos;
@@ -134,7 +139,7 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
         ypos -= font->textureHeight >> 1;
     }
     if (box->textBGColourA != 0) {
-        gDPSetEnvColor(gfx++, box->textBGColourR, box->textBGColourG, box->textBGColourB, box->textBGColourA);
+        SET_FONT_ENV_COLOR(gfx++, box, textBG);
         if (width == -1) {
             width = fontStringWidth(str, box->font, 0);
         }
@@ -146,7 +151,7 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
         gDPPipeSync(gfx++);
     }
     gDPSetPrimColor(gfx++, 0, 0, 255, 255, 255, box->opacity);
-    gDPSetEnvColor(gfx++, box->textColourR, box->textColourG, box->textColourB, box->textColourA);
+    SET_FONT_ENV_COLOR(gfx++, box, text);
     coloured = FALSE;
     while (*str != 0 && ypos <= box->y2) {
         character = *str++;
@@ -158,19 +163,19 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
                 if (buttonMode) {
                     if (character == 2) {
                         gDPPipeSync(gfx++);
-                        gDPSetEnvColor(gfx++, 0, 0, 255, 255);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_BLUE);
                         coloured = TRUE;
                     } else if (character == 0xE) {
                         gDPPipeSync(gfx++);
-                        gDPSetEnvColor(gfx++, 0, 255, 0, 255);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_GREEN);
                         coloured = TRUE;
                     } else if (character >= 0x41 && character < 0x45) {
                         gDPPipeSync(gfx++);
-                        gDPSetEnvColor(gfx++, 255, 255, 0, 255);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_YELLOW);
                         coloured = TRUE;
                     } else if (coloured) {
                         gDPPipeSync(gfx++);
-                        gDPSetEnvColor(gfx++, box->textColourR, box->textColourG, box->textColourB, box->textColourA);
+                        SET_FONT_ENV_COLOR(gfx++, box, text);
                         coloured = FALSE;
                     }
                 }
@@ -184,7 +189,7 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
                     if (line) {
                         ulx *= 4;
                         uly = (uly + line->top) * 4;
-                        advance = line->unkE;
+                        advance = line->advance;
                         lrx = (line->right - line->left) * 4 + ulx;
                         lry = (line->bottom - line->top) * 4 + uly;
                         if (lrx > 0 && lry > 0) {
@@ -272,7 +277,7 @@ s32 fontStringWidth(char *text, s32 font, s32 convertString) {
         character = *text;
         text++;
         charWidth = width;
-        if (character &0x80) {
+        if (character & 0x80) {
             character = *text;
             text++;
             if (character != 0 && character != 15) {
@@ -455,7 +460,7 @@ void fontWindowDisable(s32 windowId) {
 }
 
 /**
- * Convert an integer to a string.
+ * Append the digits to a string
  */
 void fontStringAddNumber(char **outString, s32 number) {
     u8 digit;
@@ -545,18 +550,20 @@ void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID) {
             func_80070DE4_719E4(dList, window->x1 - 2, window->y2 - 2, window->x2 + 2, window->y2 + 2);
         }
         gDPPipeSync((*dList)++);
-        gDPSetEnvColor((*dList)++, window->backgroundColourR, window->backgroundColourG, window->backgroundColourB, window->backgroundColourA);
+        SET_FONT_ENV_COLOR((*dList)++, window, background);
 
         for (i = 0; D_800A6EE0_A7AE0[i] >= 0; i += 5) {
             left = window->x1 + D_800A6EE0_A7AE0[i];
             top = D_800A6EE0_A7AE0[i + 1] ? D_800A6EE0_A7AE0[i + 2] + window->y2 : D_800A6EE0_A7AE0[i + 2] + window->y1;
             right = window->x2 - D_800A6EE0_A7AE0[i];
-            bottom = D_800A6EE0_A7AE0[i + 3] ? D_800A6EE0_A7AE0[i + 4] + window->y2 : D_800A6EE0_A7AE0[i + 4] +window->y1;
+            bottom =
+                D_800A6EE0_A7AE0[i + 3] ? D_800A6EE0_A7AE0[i + 4] + window->y2 : D_800A6EE0_A7AE0[i + 4] + window->y1;
             func_80070DE4_719E4(dList, left, top, right, bottom);
         }
         gDPPipeSync((*dList)++);
     }
-    for (textElement = (DialogueTextElement *) window->textBox; textElement != NULL; textElement = (DialogueTextElement *) textElement->nextBox) {
+    for (textElement = (DialogueTextElement *) window->textBox; textElement != NULL;
+         textElement = (DialogueTextElement *) textElement->nextBox) {
         window->xpos = textElement->posX + textElement->offsetX;
         window->ypos = textElement->posY + textElement->offsetY;
         window->textColourR = textElement->textColourR;
@@ -614,7 +621,7 @@ CacheLine *func_80071388_71F88(u8 character) {
     font = &Font[fontNumber];
     found = NULL;
     line = cacheLine;
-    
+
     for (i = 0; i < 256 && found == NULL; i++, line++) {
         if (line->font == fontNumber && line->character == character) {
             found = line;
@@ -657,20 +664,20 @@ CacheLine *func_80071388_71F88(u8 character) {
             line->blocksRemaining = 0;
             line++;
         }
-        header = (FontCharHeader *) ((u8 *) cache + found->offset - 0x10);
+        header = (FontCharHeader *) ((u8 *) cache + found->offset - sizeof(FontCharHeader));
         romOffset = font->offset + (character * font->bytesPerChar);
         data = (u32 *) header;
         for (i = 0; i < sizeof(*header) / sizeof(u32); i++) {
             saved[i] = data[i];
         }
         piRomLoadSection(0x3B, header, romOffset, font->bytesPerChar);
-        found->image1Offset = found->offset + header->image1Offset - 0x10;
-        found->image2Offset = found->offset + header->image2Offset - 0x10;
+        found->image1Offset = found->offset + header->image1Offset - sizeof(FontCharHeader);
+        found->image2Offset = found->offset + header->image2Offset - sizeof(FontCharHeader);
         found->left = header->left;
         found->top = header->top;
         found->right = header->right;
         found->bottom = header->bottom;
-        found->unkE = header->unk8;
+        found->advance = header->advance;
         for (i = 0; i < sizeof(FontCharHeader) / sizeof(u32); i++) {
             data[i] = saved[i];
         }
@@ -691,30 +698,32 @@ void fontCreateDisplayList(FontCharDataAlt *fontData) {
         draw = D_800A6E68_A7A68;
         switch (fontData->textureFmt) {
             case 4:
-                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_16b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
-                gDPLoadMultiBlock_4bS(write++, cache, 0x100, 1, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 16b);
+                gDPLoadMultiBlock_4bS(write++, cache, 0x100, 1, G_IM_FMT_I, fontData->textureWidth,
+                                      fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+                                      8, 8, G_TX_NOLOD, G_TX_NOLOD);
                 draw = D_800A6E78_A7A78;
                 break;
             case 2:
-                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_32b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 32b);
                 break;
             case 3:
-                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_RGBA, G_IM_SIZ_16b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 16b);
                 break;
             case 1:
-                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_IA, G_IM_SIZ_8b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE(write++, fontData, IA, 8b);
                 break;
             case 0:
-                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_IA, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE_4B(write++, fontData, IA);
                 break;
             case 5:
-                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE_4B(write++, fontData, I);
                 break;
             case 6:
-                gDPLoadTextureBlockS(write++, cache, G_IM_FMT_I, G_IM_SIZ_8b, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE(write++, fontData, I, 8b);
                 break;
             case 7:
-                gDPLoadTextureBlock_4bS(write++, cache, G_IM_FMT_I, fontData->textureWidth, fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                LOAD_FONT_TEXTURE_4B(write++, fontData, I);
                 draw = D_800A6E88_A7A88;
                 break;
         }
