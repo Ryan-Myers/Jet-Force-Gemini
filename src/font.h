@@ -13,36 +13,7 @@ enum WindowFlags {
     DIALOGUE_BOX_UNUSED_02 = 0xFFFE
 };
 
-typedef enum TextFonts {
-    FONT_COLOURFUL,
-    FONT_SMALL,
-    FONT_LARGE,
-    FONT_UNK_FF = 255
-} TextFonts;
-
-// typedef enum HorizontalAlignmentFlags {
-//     HORZ_ALIGN_LEFT   = 0,
-//     HORZ_ALIGN_RIGHT  = 1,
-//     HORZ_ALIGN_CENTER = 4
-// } HorizontalAlignmentFlags;
-
-// typedef enum VerticalAlignmentFlags {
-//     VERT_ALIGN_TOP    = 0,
-//     VERT_ALIGN_BOTTOM = 2,
-//     VERT_ALIGN_MIDDLE = 8
-// } VerticalAlignmentFlags;
-
-// typedef enum AlignmentFlags {
-//     ALIGN_TOP_LEFT      = VERT_ALIGN_TOP    | HORZ_ALIGN_LEFT,
-//     ALIGN_TOP_CENTER    = VERT_ALIGN_TOP    | HORZ_ALIGN_CENTER,
-//     ALIGN_TOP_RIGHT     = VERT_ALIGN_TOP    | HORZ_ALIGN_RIGHT,
-//     ALIGN_MIDDLE_LEFT   = VERT_ALIGN_MIDDLE | HORZ_ALIGN_LEFT,
-//     ALIGN_MIDDLE_CENTER = VERT_ALIGN_MIDDLE | HORZ_ALIGN_CENTER,
-//     ALIGN_MIDDLE_RIGHT  = VERT_ALIGN_MIDDLE | HORZ_ALIGN_RIGHT,
-//     ALIGN_BOTTOM_LEFT   = VERT_ALIGN_BOTTOM | HORZ_ALIGN_LEFT,
-//     ALIGN_BOTTOM_CENTER = VERT_ALIGN_BOTTOM | HORZ_ALIGN_CENTER,
-//     ALIGN_BOTTOM_RIGHT  = VERT_ALIGN_BOTTOM | HORZ_ALIGN_RIGHT
-// } AlignmentFlags;
+typedef enum TextFonts { FONT_COLOURFUL, FONT_SMALL, FONT_LARGE, FONT_UNK_FF = 255 } TextFonts;
 
 typedef struct Asset46 {
     s32 unk0;
@@ -56,10 +27,7 @@ extern char *convertBuffer;
 extern DialogueBoxBackground Window[];
 extern u8 fontInUse;
 extern u8 buttonMode;
-extern s16 D_80103FB2_BE7F2; //Window->y2
-extern s16 D_80103FB4_BE7F4; //Window->width
-extern DialogueBoxBackground D_80103FD0_BE810; //Window[1]
-//Window noise?
+// Window noise
 extern s32 D_800A6EA8_A7AA8;
 extern s32 D_800A6EAC_A7AAC;
 extern s32 D_800A6EB0_A7AB0;
@@ -70,29 +38,57 @@ extern s32 D_800A6EB4_A7AB4[9];
 // };
 
 extern Gfx D_800A6E30_A7A30[7];
-extern u32 D_A7858; //Font asset location?
-extern u32 D_A7318; //Font asset location?
+extern Gfx D_800A6E68_A7A68[];
+extern Gfx D_800A6E78_A7A78[];
+extern Gfx D_800A6E88_A7A88[];
 extern u32 *cache;
-extern u8 *dxTable;
+extern u8 *dxTable[];
 extern u8 squash;
-extern DialogueTextElement String[]; //Sizeof(32)?
-//dDialogueBoxBegin?
+extern DialogueTextElement String[]; // Sizeof(32)?
+// conversion table for fontConvertString
 extern char D_800A6F04_A7B04[100];
 
-/* Size: 10 bytes */
+/* Size: 0x10 bytes */
+typedef struct CacheLine {
+    /* 0x00 */ u8 font;
+    /* 0x01 */ u8 character;
+    /* 0x02 */ u16 offset;
+    /* 0x04 */ u8 state;
+    /* 0x05 */ u8 blocksRemaining;
+    /* 0x06 */ u16 image1Offset;
+    /* 0x08 */ u16 image2Offset;
+    /* 0x0A */ u8 left;
+    /* 0x0B */ u8 top;
+    /* 0x0C */ u8 right;
+    /* 0x0D */ u8 bottom;
+    /* 0x0E */ u8 advance;
+    /* 0x0F */ u8 padF;
+} CacheLine;
+
+/* Size: 0x10 bytes */
+typedef struct FontCharHeader {
+    /* 0x00 */ u16 image1Offset;
+    /* 0x02 */ u16 image2Offset;
+    /* 0x04 */ u8 left;
+    /* 0x05 */ u8 top;
+    /* 0x06 */ u8 right;
+    /* 0x07 */ u8 bottom;
+    /* 0x08 */ u8 advance;
+    /* 0x09 */ u8 pad9[0x7];
+} FontCharHeader;
+
+/* Size: 0x10 bytes */
 typedef struct FontCharDataAlt {
-    u8 textureID; // Texture Pointer Index?
-    u8 ulx; // Upper Left Corner? Maybe only used when FontData->unk20 is 0 for some reason.
-    u8 width; // Font Char Width?
-    u8 height; // Font Char Height?
-    u8 s; // Upper left coordinate for the texture derived from X?
-    u8 t; // Upper left coordinate for the texture derived from Y?
-    u8 lrx; // Related to the lower right X Coordinate.
-    u8 lry; // Related to the lower right Y Coordinate.
-    u8 pad[8];
+    /* 0x00 */ u8 textureWidth;
+    /* 0x01 */ u8 textureHeight;
+    /* 0x02 */ u8 defaultWidth;  // used for spaces, tabs (4x), and unconverted characters
+    /* 0x03 */ u8 defaultHeight; // line spacing, returned by fontYSpacing
+    /* 0x04 */ s32 offset;       // where the font's data starts in asset 0x3B
+    /* 0x08 */ s16 bytesPerChar; // size of each character's image, in bytes
+    /* 0x0A */ u16 textureFmt;
+    /* 0x0C */ Gfx *dList;
 } FontCharDataAlt;
 extern FontCharDataAlt *Font;
-
 
 #define WINDOW_COUNT 8
 #define POS_CENTRED -0x8000
@@ -122,12 +118,26 @@ void fontWindowsDraw(Gfx **dList, Mtx **mat, Vertex **verts);
 void func_80070DE4_719E4(Gfx **dList, s32 ulx, s32 uly, s32 lrx, s32 lry);
 void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID);
 void func_8007128C_71E8C(char *input, char *output, s32 number);
-void fontCreateDisplayList(Gfx *dList, Asset46 *asset, s32 width, s32 height);
+void fontCreateDisplayList(FontCharDataAlt *fontData);
 void fontConvertString(char *inString, char *outString);
 u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString);
 u8 fontYSpacing(s32 font);
 
 void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, AlignmentFlags alignmentFlags);
-void *func_80071388_71F88(u8); //returns cacheline?
+CacheLine *func_80071388_71F88(u8 character);
 
+#define TEXT_COLOUR_BLUE COLOUR_RGBA32(0, 0, 255, 255)
+#define TEXT_COLOUR_GREEN COLOUR_RGBA32(0, 255, 0, 255)
+#define TEXT_COLOUR_YELLOW COLOUR_RGBA32(255, 255, 0, 255)
+
+#define LOAD_FONT_TEXTURE(pkt, font, fmt, siz)                                                                       \
+    gDPLoadTextureBlockS(pkt, cache, G_IM_FMT_##fmt, G_IM_SIZ_##siz, (font)->textureWidth, (font)->textureHeight, 0, \
+                         G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD)
+
+#define LOAD_FONT_TEXTURE_4B(pkt, font, fmt)                                                            \
+    gDPLoadTextureBlock_4bS(pkt, cache, G_IM_FMT_##fmt, (font)->textureWidth, (font)->textureHeight, 0, \
+                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 8, 8, G_TX_NOLOD, G_TX_NOLOD)
+
+#define SET_FONT_ENV_COLOR(pkt, box, clr) \
+    gDPSetEnvColor(pkt, (box)->clr##ColourR, (box)->clr##ColourG, (box)->clr##ColourB, (box)->clr##ColourA)
 #endif

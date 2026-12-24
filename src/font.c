@@ -1,7 +1,15 @@
 #include "font.h"
+#include "camera.h"
 #include "common.h"
 #include "enums.h"
+#include "gameVi.h"
+#include "memory.h"
+#include "pi.h"
 #include "textures.h"
+
+extern Gfx D_A6E98[];
+extern s8 D_800A6EE0_A7AE0[];
+extern CacheLine *cacheLine;
 
 void fontSetWindow0(s32 width, s32 height) {
     Window->x2 = width - 1;
@@ -57,222 +65,228 @@ void fontPrintWindowXY(Gfx **displayList, s32 windowId, s32 xpos, s32 ypos, char
 }
 
 // render_text_string
-#ifdef NON_EQUIVALENT
 /**
  * Loops through a string, then draws each character onscreen.
  * Will also draw a fillrect if text backgrounds are enabled.
  */
-extern u8 fontInUse;
 void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, AlignmentFlags alignmentFlags) {
-    s32 fontInUse_saved;
-    s32 scisOffset;
-    s32 scisPos;
-    s32 ypos;
+    s32 savedFont;
     s32 xpos;
-    TextureHeader *texture;
-    s32 textureLrx;
-    s32 textureLry;
-    s32 textureS;
-    s32 textureT;
-    s32 textureUlx;
-    s32 textureUly;
-    s32 textureWidth;
-    s32 textureHeight;
-    s32 xAlignmentDiff;
-    s32 yAlignmentDiff;
-    s32 lastTextureIndex;
-    s32 charIndex;
-    s32 charSpace;
-    s32 newData;
-    s32 textureIndex;
-    FontData *fontData;
-    s32 newTempX;
-    s32 newTempY;
-    u8 curChar;
+    s32 ypos;
+    s32 ulx;
+    s32 uly;
+    s32 lrx;
+    s32 lry;
+    s32 advance;
+    s32 s;
+    s32 t;
+    s32 width;
+    s32 coloured;
+    FontCharDataAlt *font;
+    CacheLine *line;
+    Gfx *dl;
+    char *str;
+    Gfx *gfx;
+    u8 character;
 
-    xAlignmentDiff = -1;
-    lastTextureIndex = -1;
     if (text == NULL) {
         return;
     }
-
-    fontInUse_saved = fontInUse;
+    gfx = *dList;
+    fontConvertString(text, printBuffer);
+    str = printBuffer;
+    savedFont = fontInUse;
     fontInUse = box->font;
-    xpos = box->xpos;
-    ypos = box->ypos;
-    fontData = &Font[fontInUse];
+    font = &Font[fontInUse];
     gSPDisplayList((*dList)++, D_800A6E30_A7A30);
     if (box != Window) {
-        scisOffset = (((box->y2 - box->y1) + 1) / (f32) 2) * 4.0f;
-        scisPos = (box->y1 + box->y2) >> 1;
-        gDPSetScissor((*dList)++, 0, box->x1, scisPos - scisOffset, box->x2, scisPos + scisOffset);
+        ulx = box->x1;
+        uly = box->y1;
+        lrx = box->x2;
+        lry = box->y2;
+        if (ulx > Window->x2 || uly > Window->y2 || lrx < 0 || lry < 0) {
+            return;
+        }
+        if (ulx < 0) {
+            ulx = 0;
+        }
+        if (uly < 0) {
+            uly = 0;
+        }
+        if (lrx > Window->x2) {
+            lrx = Window->x2;
+        }
+        if (lry > Window->y2) {
+            lry = Window->y2;
+        }
+        gDPSetScissor(gfx++, 0, ulx, uly, lrx, lry);
     }
+    xpos = box->xpos;
+    ypos = box->ypos;
+    width = -1;
     if (alignmentFlags & (HORZ_ALIGN_RIGHT | HORZ_ALIGN_CENTER)) {
-        xAlignmentDiff = fontStringWidth(text, xpos, box->font);
+        width = fontStringWidth(str, box->font, 0);
         if (alignmentFlags & HORZ_ALIGN_RIGHT) {
-            xpos = (xpos - xAlignmentDiff) + 1;
+            xpos = (xpos - width) + 1;
         } else {
-            xpos -= xAlignmentDiff >> 1;
+            xpos -= width >> 1;
         }
     }
     if (alignmentFlags & VERT_ALIGN_BOTTOM) {
-        ypos = (ypos - fontData->y) + 1;
+        ypos = (ypos - font->textureHeight) + 1;
     }
     if (alignmentFlags & VERT_ALIGN_MIDDLE) {
-        ypos -= fontData->y >> 1;
+        ypos -= font->textureHeight >> 1;
     }
     if (box->textBGColourA != 0) {
-        gDPSetEnvColor((*dList)++, box->textBGColourR, box->textBGColourG, box->textBGColourB, box->textBGColourA);
-        if (xAlignmentDiff == -1) {
-            xAlignmentDiff = fontStringWidth(text, xpos, box->font);
+        SET_FONT_ENV_COLOR(gfx++, box, textBG);
+        if (width == -1) {
+            width = fontStringWidth(str, box->font, 0);
         }
-        gDPSetPrimColor((*dList)++, 0, 0, D_800A6EA8_A7AA8, D_800A6EAC_A7AAC, D_800A6EB0_A7AB0, 0);
-        newTempX = xpos + xAlignmentDiff - 1;
-        newTempY = ypos + fontData->y - 1;
-        gDkrDmaDisplayList((*dList)++, &D_A7858, 2);
-        gDPFillRectangle((*dList)++, xpos + box->x1, ypos + box->y1, newTempX + box->x1, newTempY + box->y1);
-        gDPPipeSync((*dList)++);
+        lrx = xpos + width;
+        lry = ypos + font->textureHeight;
+        gDPSetPrimColor(gfx++, 0, 0, D_800A6EA8_A7AA8, D_800A6EAC_A7AAC, D_800A6EB0_A7AB0, 0);
+        gDkrDmaDisplayList(gfx++, D_A6E98, 2);
+        gDPFillRectangle(gfx++, xpos + box->x1, ypos + box->y1, lrx + box->x1, lry + box->y1);
+        gDPPipeSync(gfx++);
     }
-    gDPSetPrimColor((*dList)++, textureLry, 0, 255, 255, 255, box->opacity);
-    gDPSetEnvColor((*dList)++, box->textColourR, box->textColourG, box->textColourB, box->textColourA);
-    // gDkrDmaDisplayList((*dList)++, OS_K0_TO_PHYSICAL(dDialogueBoxDrawModes[0]), 2);
-    // gDPPipeSync((*dList)++);
-    xpos += box->textOffsetX;
-    ypos += box->textOffsetY;
-    for (charIndex = 0; (text[charIndex] != '\0') && (box->y2 >= ypos); xpos += charSpace, charIndex++) {
-        curChar = text[charIndex];
-        newData = FALSE;
-        charSpace = 0;
-        if (curChar <= 0x20 || curChar >= 0x80) {
-            switch (curChar) {
-                case ' ': // Space
-                    xpos += fontData->charWidth;
-                    break;
-                case '\n': // Line Feed
+    gDPSetPrimColor(gfx++, 0, 0, 255, 255, 255, box->opacity);
+    SET_FONT_ENV_COLOR(gfx++, box, text);
+    coloured = FALSE;
+    while (*str != 0 && ypos <= box->y2) {
+        character = *str++;
+        if (character & 0x80) {
+            character = *str++;
+            if (character == 0 || character == 0xF) {
+                advance = font->defaultWidth;
+            } else {
+                if (buttonMode) {
+                    if (character == 2) {
+                        gDPPipeSync(gfx++);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_BLUE);
+                        coloured = TRUE;
+                    } else if (character == 0xE) {
+                        gDPPipeSync(gfx++);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_GREEN);
+                        coloured = TRUE;
+                    } else if (character >= 0x41 && character < 0x45) {
+                        gDPPipeSync(gfx++);
+                        gDPSetEnvColorRGBA(gfx++, TEXT_COLOUR_YELLOW);
+                        coloured = TRUE;
+                    } else if (coloured) {
+                        gDPPipeSync(gfx++);
+                        SET_FONT_ENV_COLOR(gfx++, box, text);
+                        coloured = FALSE;
+                    }
+                }
+                ulx = box->x1 + xpos;
+                uly = box->y1 + ypos;
+                lrx = font->textureWidth + ulx;
+                lry = font->textureHeight + uly;
+                advance = dxTable[fontInUse][character];
+                if (lrx > 0 && lry > 0 && ulx < box->x2 && uly < box->y2) {
+                    line = func_80071388_71F88(character);
+                    if (line) {
+                        ulx *= 4;
+                        uly = (uly + line->top) * 4;
+                        advance = line->advance;
+                        lrx = (line->right - line->left) * 4 + ulx;
+                        lry = (line->bottom - line->top) * 4 + uly;
+                        if (lrx > 0 && lry > 0) {
+                            s = line->left * 32;
+                            t = line->top * 32;
+                            if (ulx < 0) {
+                                s -= ulx * 8;
+                                ulx = 0;
+                            }
+                            if (uly < 0) {
+                                t -= uly * 8;
+                                uly = 0;
+                            }
+                            dl = font->dList;
+                            fast3d_cmd(gfx, dl->words.w0, (u32) cache + line->image1Offset);
+                            gfx++;
+                            dl++;
+
+                            if (font->textureFmt == 4) {
+                                gDkrDmaDisplayList(gfx++, OS_K0_TO_PHYSICAL(dl), 6);
+                                dl += 6;
+                                fast3d_cmd(gfx, dl->words.w0, (u32) cache + line->image2Offset);
+                                gfx++;
+                                dl++;
+                            }
+                            gDkrDmaDisplayList(gfx++, OS_K0_TO_PHYSICAL(dl), 8);
+                            gSPTextureRectangle(gfx++, ulx, uly, lrx, lry, 0, s, t, 1024, 1024);
+                        }
+                    }
+                }
+            }
+            if (squash && advance) {
+                advance--;
+            }
+            xpos += advance;
+        } else {
+            switch (character) {
+                case '\n':
                     xpos = box->textOffsetX;
-                    ypos += fontData->y;
+                    ypos += font->defaultHeight;
                     break;
-                case '\t': // Tab
-                    xpos += fontData->charHeight - ((xpos - box->textOffsetX) % fontData->charHeight);
+                case '\t':
+                    xpos += (font->defaultWidth * 4) - ((xpos - box->textOffsetX) % (font->defaultWidth * 4));
                     break;
-                case '\v': // VT - Vertical Tab
-                    ypos += fontData->y;
+                case '\v':
+                    ypos += font->defaultHeight;
                     break;
-                case '\r': // Carriage Return
+                case '\r':
                     xpos = box->textOffsetX;
                     break;
                 default:
-                    xpos += fontData->charWidth;
+                    xpos += font->defaultWidth;
                     break;
             }
-        } else {
-            curChar -= 0x20; // Convert lower case to upper case ASCII
-            textureIndex = fontData->letter[curChar].textureID;
-            if (textureIndex != 0xFF) {
-                newData = TRUE;
-                if (lastTextureIndex != textureIndex) {
-                    lastTextureIndex = textureIndex;
-                    texture = fontData->texturePointers[textureIndex];
-                    gDkrDmaDisplayList((*dList)++, OS_PHYSICAL_TO_K0(texture->cmd), texture->numberOfCommands);
-                }
-                textureWidth = fontData->letter[curChar].width;
-                textureHeight = fontData->letter[curChar].height;
-                textureS = fontData->letter[curChar].s;
-                textureT = fontData->letter[curChar].t;
-                xAlignmentDiff = fontData->letter[curChar].lrx;
-                yAlignmentDiff = fontData->letter[curChar].lry;
-                charSpace = (fontData->x == 0) ? (fontData->letter[curChar].ulx) : (fontData->x);
-                newData = TRUE;
-            }
-        }
-        if (newData) {
-            textureUlx = ((box->x1 + xpos) + textureWidth) * 4;
-            textureUly = ((box->y1 + ypos) + textureHeight) * 4;
-            textureLrx = (xAlignmentDiff * 4) + textureUlx;
-            newTempY = (yAlignmentDiff * 4) + textureUly;
-            textureS *= 32;
-            textureT *= 32;
-            if ((textureUlx < 0) && (textureLrx > 0)) {
-                textureS += (-textureUlx) * 8;
-                textureUlx = 0;
-            }
-            if ((textureUly <= (0 - 1)) && (newTempY > 0)) {
-                textureT += -textureUly * 8;
-                textureUly = 0;
-            }
-            gSPTextureRectangle((*dList)++, textureUlx, textureUly, textureLrx, newTempY, 0, textureS, textureT,
-                                1 << 10, 1 << 10);
-        }
-        if (squash && charSpace) {
-            charSpace--;
         }
     }
-
     box->xpos = xpos - box->textOffsetX;
     box->ypos = ypos - box->textOffsetY;
-    fontInUse = fontInUse_saved;
+    fontInUse = savedFont;
+    *dList = gfx;
     texDPInit(dList);
     if (box != Window) {
         camSetScissor(dList);
     }
 }
-#else
-#pragma GLOBAL_ASM("asm/nonmatchings/font/func_8006FD98_70998.s")
-#endif
 
-#ifdef NON_EQUIVALENT
-typedef struct FontJpSpacing {
-    u8 spacing[256]; // 256 characters in the japanese font
-} FontJpSpacing;
-// Japanese Font Header, 0x10 bytes
-// Asset45 contains 4 font headers.
-typedef struct FontData_JP {
-    u8 unk0;
-    u8 x;
-    u8 y;
-    u8 charWidth;
-    u8 height;
-    u8 pad[3];
-    s32 offsetToData;
-    s32 bytesPerCharacter;
-} FontData_JP;
-
-FontData_JP *dxTable;
 s32 fontStringWidth(char *text, s32 font, s32 convertString) {
-    FontCharDataAlt *currentFontSpacing;
-    FontData_JP *currentFont;
-    s32 glyphIndex;
-    s32 length;
-    s32 retLength;
-    char currentChar;
+    s32 total;
+    u8 width;
+    s32 character;
+    u8 *widthTable;
+    u8 charWidth;
+    FontCharDataAlt *fontData;
 
-    // do {
-    //     currentChar = *input++;
-
-    currentFont = (&dxTable)[font];
-    currentFontSpacing = &Font[font];
+    fontData = &Font[font];
+    widthTable = dxTable[font];
     if (convertString) {
         fontConvertString(text, convertBuffer);
         text = convertBuffer;
     }
-    retLength = 0;
-    do {
-        length += currentFont->charWidth;
-        if (*text & 0x80) {
-            glyphIndex = (text[1] & 0xFF) | ((text[0] & 0x7F) << 8);
-            text += 2;
-            if ((glyphIndex == 0) || (glyphIndex == 15)) {
-                length += currentFont->charWidth;
+    total = 0;
+    width = fontData->defaultWidth;
+    while (*text != 0) {
+        character = *text;
+        text++;
+        charWidth = width;
+        if (character & 0x80) {
+            character = *text;
+            text++;
+            if (character != 0 && character != 15) {
+                charWidth = widthTable[character];
             }
         }
-        text++;
-        retLength += length;
-    } while (*text != '\0');
-    return retLength;
+        total += charWidth;
+    }
+    return total;
 }
-#else
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontStringWidth.s")
-#endif
 
 /**
  * Sets the position and size of the current Window.
@@ -379,10 +393,10 @@ void *fontWindowAddStringXY(s32 windowId, s32 posX, s32 posY, char *text, s32 nu
                 }
             }
             if (flags & VERT_ALIGN_BOTTOM) {
-                posY = (posY - fontData->ulx) + 1;
+                posY = (posY - fontData->textureHeight) + 1;
             }
             if (flags & VERT_ALIGN_MIDDLE) {
-                posY -= fontData->ulx >> 1;
+                posY -= fontData->textureHeight >> 1;
             }
         }
         if (Window[windowId].textBox == NULL) {
@@ -445,7 +459,7 @@ void fontWindowDisable(s32 windowId) {
 }
 
 /**
- * Convert an integer to a string.
+ * Append the digits to a string
  */
 void fontStringAddNumber(char **outString, s32 number) {
     u8 digit;
@@ -484,12 +498,87 @@ void fontStringAddNumber(char **outString, s32 number) {
     *outString = ret;
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontWindowsDraw.s")
+void fontWindowsDraw(Gfx **dList, Mtx **mat, Vertex **verts) {
+    s32 i;
+
+    for (i = 1; i < WINDOW_COUNT; i++) {
+        if (Window[i].flags & WINDOW_OPEN) {
+            fontWindowDraw(dList, NULL, NULL, i);
+        }
+    }
+}
 
 // render_fill_rectangle
-#pragma GLOBAL_ASM("asm/nonmatchings/font/func_80070DE4_719E4.s")
+void func_80070DE4_719E4(Gfx **dList, s32 ulx, s32 uly, s32 lrx, s32 lry) {
+    u32 width;
+    u32 height;
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontWindowDraw.s")
+    viGetCurrentSize((s32 *) &width, (s32 *) &height);
+    if (lrx >= 0 && ulx < width && lry >= 0 && uly < height) {
+        if (ulx < 0) {
+            ulx = 0;
+        }
+        if (uly < 0) {
+            uly = 0;
+        }
+        gDPFillRectangle((*dList)++, ulx, uly, lrx, lry);
+    }
+}
+
+void fontWindowDraw(Gfx **dList, Mtx **mat, Vertex **verts, s32 dialogueBoxID) {
+    DialogueBoxBackground *window;
+    s32 i;
+    DialogueTextElement *textElement;
+    s32 left;
+    s32 top;
+    s32 right;
+    s32 bottom;
+
+    window = &Window[dialogueBoxID];
+    if (window->backgroundColourA != 0) {
+        gSPDisplayList((*dList)++, D_800A6E30_A7A30);
+        gDPSetPrimColor((*dList)++, 0, 0, D_800A6EA8_A7AA8, D_800A6EAC_A7AAC, D_800A6EB0_A7AB0, 0);
+        gDkrDmaDisplayList((*dList)++, D_A6E98, 2);
+        gDPSetEnvColor((*dList)++, 0, 0, 0, 0);
+        if (window->x2 - window->x1 < 10 || window->y2 - window->y1 < 10) {
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 - 2, window->x2 + 2, window->y2 + 2);
+        } else {
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 + 2, window->x1 + 2, window->y2 - 2);
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y1 - 2, window->x2 + 2, window->y1 + 2);
+            func_80070DE4_719E4(dList, window->x2 - 2, window->y1 + 2, window->x2 + 2, window->y2 - 2);
+            func_80070DE4_719E4(dList, window->x1 - 2, window->y2 - 2, window->x2 + 2, window->y2 + 2);
+        }
+        gDPPipeSync((*dList)++);
+        SET_FONT_ENV_COLOR((*dList)++, window, background);
+
+        for (i = 0; D_800A6EE0_A7AE0[i] >= 0; i += 5) {
+            left = window->x1 + D_800A6EE0_A7AE0[i];
+            top = D_800A6EE0_A7AE0[i + 1] ? D_800A6EE0_A7AE0[i + 2] + window->y2 : D_800A6EE0_A7AE0[i + 2] + window->y1;
+            right = window->x2 - D_800A6EE0_A7AE0[i];
+            bottom =
+                D_800A6EE0_A7AE0[i + 3] ? D_800A6EE0_A7AE0[i + 4] + window->y2 : D_800A6EE0_A7AE0[i + 4] + window->y1;
+            func_80070DE4_719E4(dList, left, top, right, bottom);
+        }
+        gDPPipeSync((*dList)++);
+    }
+    for (textElement = (DialogueTextElement *) window->textBox; textElement != NULL;
+         textElement = (DialogueTextElement *) textElement->nextBox) {
+        window->xpos = textElement->posX + textElement->offsetX;
+        window->ypos = textElement->posY + textElement->offsetY;
+        window->textColourR = textElement->textColourR;
+        window->textColourG = textElement->textColourG;
+        window->textColourB = textElement->textColourB;
+        window->textColourA = textElement->textColourA;
+        window->textBGColourR = textElement->textBGColourR;
+        window->textBGColourG = textElement->textBGColourG;
+        window->textBGColourB = textElement->textBGColourB;
+        window->textBGColourA = textElement->textBGColourA;
+        window->opacity = textElement->opacity;
+        window->font = textElement->font;
+        func_8007128C_71E8C(textElement->text, combineBuffer, textElement->number);
+        func_8006FD98_70998(dList, window, combineBuffer, 0);
+    }
+}
 
 void fontStringAddNumber(char **outString, s32 number);
 // parse_string_with_number
@@ -514,9 +603,133 @@ void func_8007128C_71E8C(char *input, char *output, s32 number) {
     } while (currentChar);
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/func_80071388_71F88.s")
+CacheLine *func_80071388_71F88(u8 character) {
+    FontCharDataAlt *font;
+    CacheLine *line;
+    s32 fontNumber;
+    s32 i;
+    u32 saved[8];
+    FontCharHeader *header;
+    s32 count;
+    s32 blocksNeeded;
+    s32 romOffset;
+    CacheLine *found;
+    u32 *data;
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontCreateDisplayList.s")
+    fontNumber = fontInUse;
+    font = &Font[fontNumber];
+    found = NULL;
+    line = cacheLine;
+
+    for (i = 0; i < 256 && found == NULL; i++, line++) {
+        if (line->font == fontNumber && line->character == character) {
+            found = line;
+        }
+    }
+    if (found) {
+        line = found;
+        do {
+            i = line->blocksRemaining;
+            line->state = 2;
+            line++;
+        } while (i != 0);
+        return found;
+    }
+    line = cacheLine;
+    blocksNeeded = (font->bytesPerChar + 0x6F) / 128U;
+    for (i = 0, count = 0; i < 256 && count != blocksNeeded; i++, line++) {
+        if (line->state == 0) {
+            if (count == 0) {
+                found = line;
+            }
+            count++;
+        } else {
+            count = 0;
+        }
+    }
+    if (count == blocksNeeded) {
+        line = found;
+        for (i = blocksNeeded - 1; i >= 0; i--) {
+            blocksNeeded = line->blocksRemaining;
+            line->blocksRemaining = i;
+            line->font = fontNumber;
+            line->character = character;
+            line->state = 2;
+            line++;
+        }
+        while (blocksNeeded != 0) {
+            blocksNeeded = line->blocksRemaining;
+            line->font = 0xFF;
+            line->blocksRemaining = 0;
+            line++;
+        }
+        header = (FontCharHeader *) ((u8 *) cache + found->offset - sizeof(FontCharHeader));
+        romOffset = font->offset + (character * font->bytesPerChar);
+        data = (u32 *) header;
+        for (i = 0; i < sizeof(*header) / sizeof(u32); i++) {
+            saved[i] = data[i];
+        }
+        piRomLoadSection(0x3B, header, romOffset, font->bytesPerChar);
+        found->image1Offset = found->offset + header->image1Offset - sizeof(FontCharHeader);
+        found->image2Offset = found->offset + header->image2Offset - sizeof(FontCharHeader);
+        found->left = header->left;
+        found->top = header->top;
+        found->right = header->right;
+        found->bottom = header->bottom;
+        found->advance = header->advance;
+        for (i = 0; i < sizeof(FontCharHeader) / sizeof(u32); i++) {
+            data[i] = saved[i];
+        }
+    } else {
+        found = NULL;
+    }
+    return found;
+}
+
+void fontCreateDisplayList(FontCharDataAlt *fontData) {
+    Gfx *write;
+    Gfx *draw;
+
+    write = (Gfx *) mmAlloc(sizeof(Gfx) * 16, COLOUR_TAG_RED);
+    fontData->dList = write;
+
+    if (write != NULL) {
+        draw = D_800A6E68_A7A68;
+        switch (fontData->textureFmt) {
+            case 4:
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 16b);
+                gDPLoadMultiBlock_4bS(write++, cache, 0x100, 1, G_IM_FMT_I, fontData->textureWidth,
+                                      fontData->textureHeight, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+                                      8, 8, G_TX_NOLOD, G_TX_NOLOD);
+                draw = D_800A6E78_A7A78;
+                break;
+            case 2:
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 32b);
+                break;
+            case 3:
+                LOAD_FONT_TEXTURE(write++, fontData, RGBA, 16b);
+                break;
+            case 1:
+                LOAD_FONT_TEXTURE(write++, fontData, IA, 8b);
+                break;
+            case 0:
+                LOAD_FONT_TEXTURE_4B(write++, fontData, IA);
+                break;
+            case 5:
+                LOAD_FONT_TEXTURE_4B(write++, fontData, I);
+                break;
+            case 6:
+                LOAD_FONT_TEXTURE(write++, fontData, I, 8b);
+                break;
+            case 7:
+                LOAD_FONT_TEXTURE_4B(write++, fontData, I);
+                draw = D_800A6E88_A7A88;
+                break;
+        }
+        fast3d_cmd(write, draw[0].words.w0, draw[0].words.w1);
+        fast3d_cmd(++write, draw[1].words.w0, draw[1].words.w1);
+    }
+}
 
 // char D_800A6F04_A7B04[] = {
 //     0x0F, 0x34, 0x0A, 0x36, 0x02, 0x06, 0x0D, 0x37, 0x03, 0x04, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D,
@@ -544,8 +757,67 @@ void fontConvertString(char *inString, char *outString) {
     } while (currentChar);
 }
 
-#pragma GLOBAL_ASM("asm/nonmatchings/font/fontGetLine.s")
+u8 *fontGetLine(s32 font, char *text, s32 arg2, u8 **outString) {
+    s32 width;
+    s32 firstWord;
+    s32 lineFull;
+    s32 isEnd;
+    s32 wordFound;
+    s32 wordWidth;
+    char *wordStart;
+    u8 character;
+
+    width = 0;
+    firstWord = TRUE;
+    lineFull = FALSE;
+    isEnd = FALSE;
+    while (!lineFull && !isEnd) {
+        wordFound = FALSE;
+        wordWidth = 0;
+        wordStart = text;
+        do {
+            character = *text;
+            if (character == 0x80 && text[1] == 15) {
+                text += 2;
+                if (!firstWord) {
+                    wordWidth += Font[font].defaultWidth;
+                }
+            } else if (!character) {
+                isEnd = TRUE;
+            } else if (character != 0x80) {
+                text++;
+            } else {
+                wordFound = TRUE;
+            }
+        } while (!wordFound && !isEnd);
+        if (firstWord) {
+            firstWord = FALSE;
+            if (isEnd) {
+                return NULL;
+            }
+            *outString = text;
+        }
+        while (*text == 0x80 && text[1] != 15) {
+            wordWidth += dxTable[font][text[1]];
+            text += 2;
+        }
+        width += wordWidth;
+        if (width > arg2) {
+            lineFull = TRUE;
+            width -= wordWidth;
+            text = wordStart;
+        }
+        if (*text == 0) {
+            isEnd = TRUE;
+        }
+    }
+    if (text == *outString) {
+        return NULL;
+    } else {
+        return text;
+    }
+}
 
 u8 fontYSpacing(s32 font) {
-    return Font[font].height;
+    return Font[font].defaultHeight;
 }
