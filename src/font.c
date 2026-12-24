@@ -204,15 +204,14 @@ void func_8006FD98_70998(Gfx **dList, DialogueBoxBackground *box, char *text, Al
                                 uly = 0;
                             }
                             dl = font->dList;
-                            gfx->words.w0 = dl->words.w0;
-                            gfx->words.w1 = (u32) cache + line->image1Offset;
+                            fast3d_cmd(gfx, dl->words.w0, (u32) cache + line->image1Offset);
                             gfx++;
                             dl++;
+
                             if (font->textureFmt == 4) {
                                 gDkrDmaDisplayList(gfx++, OS_K0_TO_PHYSICAL(dl), 6);
                                 dl += 6;
-                                gfx->words.w0 = dl->words.w0;
-                                gfx->words.w1 = (u32) cache + line->image2Offset;
+                                fast3d_cmd(gfx, dl->words.w0, (u32) cache + line->image2Offset);
                                 gfx++;
                                 dl++;
                             }
@@ -727,11 +726,8 @@ void fontCreateDisplayList(FontCharDataAlt *fontData) {
                 draw = D_800A6E88_A7A88;
                 break;
         }
-        write->words.w0 = draw[0].words.w0;
-        write->words.w1 = draw[0].words.w1;
-        write++;
-        write->words.w0 = draw[1].words.w0;
-        write->words.w1 = draw[1].words.w1;
+        fast3d_cmd(write, draw[0].words.w0, draw[0].words.w1);
+        fast3d_cmd(++write, draw[1].words.w0, draw[1].words.w1);
     }
 }
 
