@@ -34,6 +34,12 @@ typedef struct {
     s32 unkC;
 } struct_8003BED0_alloc;
 
+typedef struct ModelHitSphere {
+    /* 0x00 */ u16 vertexIndex;
+    /* 0x02 */ u8 pad02[0x6];
+    /* 0x08 */ f32 radius;
+} ModelHitSphere;
+
 typedef struct ObjectModel_JFG {
     /* 0x00 */ u8 pad0[0x10];
     /* 0x10 */ u8 numberOfTextures;
@@ -41,7 +47,9 @@ typedef struct ObjectModel_JFG {
     /* 0x18 */ TextureInfo *textures;
     /* 0x1C */ u8 pad1C[0x28 - 0x1C];
     /* 0x28 */ void *unk28;
-    /* 0x2C */ u8 pad2C[0x4C - 0x2C];
+    /* 0x2C */ u8 pad2C[0x38 - 0x2C];
+    /* 0x38 */ ModelHitSphere *hitSpheres;
+    /* 0x3C */ u8 pad3C[0x4C - 0x3C];
     /* 0x4C */ s16 references;
     /* 0x4E */ s8 unk4E;
     /* 0x4F */ u8 unk4F;
@@ -66,9 +74,12 @@ typedef struct ModInst_UnkC {
 /* Size: 0x24 bytes */
 typedef struct ModelInstance_JFG {
     /* 0x00 */ ObjectModel_JFG *objModel;
-    /* 0x04 */ u8 pad4[0x8];
+    /* 0x04 */ Vertex *vtx;
+    /* 0x08 */ u8 pad8[0x4];
     /* 0x0C */ ModInst_UnkC *unkC;
-    /* 0x10 */ u8 unk10[0x70];
+    /* 0x10 */ u8 unk10[0x60];
+    /* 0x70 */ f32 *unk70;
+    /* 0x74 */ u8 pad74[0xC];
     /* 0x80 */ s8 *unk80[2];
 } ModelInstance_JFG;
 

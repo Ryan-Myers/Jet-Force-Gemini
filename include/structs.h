@@ -4,6 +4,7 @@
 /* Note: Structs are not complete, take them with a grain of salt. */
 #include <ultra64.h>
 #include "gbi.h"
+#include "types.h"
 
 //Size: 0x538
 typedef struct Game {
@@ -377,6 +378,8 @@ typedef struct ObjectHeader {
   /* 0x25 */ s8 unk25;
              u8 pad26[0x20];
   /* 0x48 */ ObjectHeader48 *unk48;
+  /* 0x4C */ u8 pad4C[0x71 - 0x4C];
+  /* 0x71 */ s8 unk71;
 } ObjectHeader;
 
 /* Size: 0x018 bytes */
@@ -401,13 +404,14 @@ typedef struct ObjectTransform {
 typedef struct ObjectSegment {
   /* 0x0000 */ ObjectTransform trans;
   /* 0x0018 */ u8 pad18[0x4];
-  /* 0x001C */ f32 unk1C;
-  /* 0x0020 */ f32 unk20;
-  /* 0x0024 */ f32 unk24;
+  /* 0x001C */ f32 x_velocity;
+  /* 0x0020 */ f32 y_velocity;
+  /* 0x0024 */ f32 z_velocity;
   /* 0x0028 */ f32 unk28; /* animation value; sprDPset reads it as float bits */
   /* 0x002C */ u8 pad2C[0x39 - 0x2C];
   /* 0x0039 */ u8 opacity;
-  /* 0x003A */ u8 pad3A[0x3C - 0x3A];
+  /* 0x003A */ s8 unk3A;
+  /* 0x003B */ u8 pad3B[0x3C - 0x3B];
   /* 0x003C */ s32 unk3C;
   /* 0x0040 */ ObjectHeader *header;
 } ObjectSegment;
@@ -419,13 +423,16 @@ typedef struct ObjectSegment1 {
 } ObjectSegment1;      /* size = 0x2C */
 
 typedef struct ObjectHitSphere {
-    /* 0x00 */ u8 pad00[0xC];
+    /* 0x00 */ u8 pad00[0xA];
+    /* 0x0A */ u16 unkA;
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
-    /* 0x18 */ u8 pad18[0xC];
+    /* 0x18 */ f32 unk18;
+    /* 0x1C */ f32 unk1C;
+    /* 0x20 */ f32 unk20;
     /* 0x24 */ f32 unk24;
-    /* 0x28 */ u8 pad28[4];
+    /* 0x28 */ f32 unk28;
     /* 0x2C */ s16 unk2C;
     /* 0x2E */ u8 pad2E;
     /* 0x2F */ u8 unk2F;
@@ -438,10 +445,19 @@ typedef struct ObjectHitSphere {
 typedef struct ObjectHit {
     /* 0x00 */ u8 pad00[6];
     /* 0x06 */ s16 unk6;
-    /* 0x08 */ s32 pad8_31 : 1;
-    /*      */ s32 unk8_30 : 1;
-    /*      */ u32 unk8_29 : 1;
-    /*      */ s32 pad8_0 : 29;
+    union {
+        struct {
+            /* 0x08 */ s32 pad8_31 : 1;
+            /*      */ s32 unk8_30 : 1;
+            /*      */ u32 unk8_29 : 1;
+            /*      */ s32 pad8_0 : 29;
+        };
+        struct {
+            /* 0x08 */ u8 unk8;
+            /* 0x09 */ u8 flags;
+            /* 0x0A */ u16 unkA;
+        };
+    };
     /* 0x0C */ f32 unkC;
     /* 0x10 */ f32 unk10;
     /* 0x14 */ f32 unk14;
@@ -454,17 +470,37 @@ typedef struct ObjectHit {
     /* 0x30 */ u8 pad30;
     /* 0x31 */ s8 unk31;
     /* 0x32 */ s16 unk32;
-    /* 0x34 */ u8 pad34[0x8];
+    /* 0x34 */ f32 mass;
+    /* 0x38 */ u8 pad38[0x4];
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ ObjectHitSphere *unk40;
-} ObjectHit;
+} ObjectHit; // size 0x44 bytes
 
 typedef struct Object5C {
-    /* 0x0000 */ u8 pad00[0x12A];
+    /* 0x0000 */ Matrix unk00[2];
+    /* 0x0080 */ Matrix unk80[2];
+    /* 0x0100 */ f32 unk100[3];
+    /* 0x010C */ f32 unk10C[3];
+    /* 0x0118 */ f32 unk118;
+    /* 0x011C */ f32 unk11C;
+    /* 0x0120 */ f32 unk120;
+    /* 0x0124 */ s16 unk124;
+    /* 0x0126 */ s16 unk126;
+    /* 0x0128 */ s16 unk128;
     /* 0x012A */ u8 unk12A;
-    /* 0x012B */ u8 pad12B[0x5];
+    /* 0x012B */ u8 unk12B;
+    /* 0x012C */ s16 unk12C;
+    /* 0x012E */ s16 unk12E;
     /* 0x0130 */ s16 unk130;
-} Object5C;
+    /* 0x0132 */ u8 unk132;
+    /* 0x0133 */ s8 unk133;
+} Object5C; // size 0x134 bytes
+
+typedef struct Object_DamageCrate {
+    /* 0x00 */ s16 health;
+    /* 0x02 */ u8 pad02[0x1C - 0x02];
+    /* 0x1C */ s32 unk1C;
+} Object_DamageCrate;
 
 typedef struct Object {
   /* 0x0000 */ ObjectSegment segment;
@@ -476,7 +512,10 @@ typedef struct Object {
   /* 0x005C */ Object5C *unk5C;
   /* 0x0060 */ u8 pad60[0x8];
   /* 0x0068 */ Object_Racer *racer; //Object_64 in DKR.
-  /* 0x006C */ struct TextureSprite **sprites;
+  union {
+      /* 0x006C */ struct TextureSprite **sprites;
+      /* 0x006C */ struct ModelInstance_JFG **models;
+  };
   /* 0x0070 */ u8 *unk70;
   /* 0x0074 */ s32 *unk74;
   /* 0x0078 */ u8 pad78[0x4];
@@ -486,7 +525,7 @@ typedef struct Object {
   /* 0x0088 */ s32 unk88;
   /* 0x008C */ u8 pad8C[0x14];
   /* 0x00A0 */ u8 unkA0;
-} Object;
+} Object; // size 0xA4 bytes
 
 typedef struct VertexPosition {
 /* 0x00 */ s16 x;
@@ -1017,7 +1056,10 @@ typedef struct LevelHeader {
     };
     /* 0xE8 */ s16 unkE8;
     /* 0xEA */ s16 unkEA;
-    /* 0xEC */ u8 padEC[0xB];
+    /* 0xEC */ u8 padEC[0x2];
+    /* 0xEE */ s16 unkEE;
+    /* 0xF0 */ s16 unkF0;
+    /* 0xF2 */ u8 padF2[0x5];
     /* 0xF7 */ u8 unkF7;
     /* 0xF8 */ u8 padF8[9];
     /* 0x101 */ u8 unk101;
@@ -1100,17 +1142,12 @@ typedef struct ObjectLight {
 
 /* Size: 0xA0 bytes */
 typedef struct MultiPlayer {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;
-    /* 0x04 */ s16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ u8 pad10[2];
+    /* 0x00 */ u16 unk0[4];
+    /* 0x08 */ u16 unk8[4];
+    /* 0x10 */ s16 unk10;
     /* 0x12 */ u8 playerCharacter;
-    /* 0x13 */ u8 pad13[0xA0 - 0x13];
+    /* 0x13 */ s8 unk13;
+    /* 0x14 */ u8 pad14[0xA0 - 0x14];
 } MultiPlayer;
 
 /* Size: 0x76 bytes */

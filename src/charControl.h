@@ -12,9 +12,17 @@ typedef struct ControlPlayer {
     /* 0x096 */ s16 sidekickTiltList; // Type unknown
     /* 0x098 */ u8 pad98[0xF8 - 0x98];
     /* 0x0F8 */ s16 playerTiltList; // Type unknown
-    /* 0x0FA */ u8 padFA[0x194 - 0xFA];
+    /* 0x0FA */ u8 padFA[0x190 - 0xFA];
+    /* 0x190 */ u8 unk190;
+    /* 0x191 */ u8 pad191[0x3];
     /* 0x194 */ u8 gravityDisabled;
-    /* 0x195 */ u8 pad195[0x536 - 0x195];
+    /* 0x195 */ u8 pad195[0x1F9 - 0x195];
+    /* 0x1F9 */ u8 unk1F9;
+    /* 0x1FA */ u8 pad1FA[0x354 - 0x1FA];
+    /* 0x354 */ f32 unk354;
+    /* 0x358 */ f32 unk358;
+    /* 0x35C */ f32 unk35C;
+    /* 0x360 */ u8 pad360[0x536 - 0x360];
     /* 0x536 */ s16 unk536;
     /* 0x538 */ u8 pad538[0x575 - 0x538];
     /* 0x575 */ s8 gravityScaleIndex;

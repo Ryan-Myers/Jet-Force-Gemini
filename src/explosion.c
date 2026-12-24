@@ -9,7 +9,7 @@
 #include "objects.h"
 #include "textures.h"
 
-typedef struct {
+typedef struct ExplosionBlast {
     /* 0x00 */ f32 x;
     /* 0x04 */ f32 y;
     /* 0x08 */ f32 z;
@@ -20,7 +20,7 @@ typedef struct {
     /* 0x1C */ s16 lifetime;
     /* 0x1E */ u8 flags;
     /* 0x1F */ s8 weaponType;
-    /* 0x20 */ s32 owner;
+    /* 0x20 */ Object *owner;
 } ExplosionBlast;                // size = 0x24
 
 typedef struct Object_Shockwave {
@@ -878,16 +878,16 @@ void explosionHitTick(s32 updateRate) {
                 EXPLOSION_D_3348 = 1;
                 var_s7 = -1U;
                 var_s4 = NULL;
-                switch (temp_s2->behaviorId) { /* switch 1; irregular */
-                    case 0xA6:                 /* switch 1 */
-                    case 0xA7:                 /* switch 1 */
+                switch (temp_s2->behaviorId) {
+                    case 0xA6:
+                    case 0xA7:
                         if (temp_s3 != NULL) {
                             var_f28 = temp_s3->unk24;
                             var_fp = &temp_s2->segment.trans.position;
                             var_s7 = 1;
                         }
                         break;
-                    case 0x14: /* switch 1 */
+                    case 0x14:
                         var_s6 = temp_s2->racer;
                         if (var_s6 != NULL) {
                             var_f28 = var_s6->unk4f;
@@ -895,8 +895,8 @@ void explosionHitTick(s32 updateRate) {
                             var_s7 = 1;
                         }
                         break;
-                    case 0x1:  /* switch 1 */
-                    case 0x18: /* switch 1 */
+                    case 0x1:
+                    case 0x18:
                         if (temp_s3 != NULL) {
                             var_f28 = temp_s3->unk24;
 #ifndef VERSION_kiosk
@@ -908,13 +908,13 @@ void explosionHitTick(s32 updateRate) {
                             var_fp = (Vec3f *) &temp_s3->unkC;
                         }
                         break;
-                    case 0x4E: /* switch 1 */
-                    case 0x5B: /* switch 1 */
-                    case 0x74: /* switch 1 */
-                    case 0x84: /* switch 1 */
+                    case 0x4E:
+                    case 0x5B:
+                    case 0x74:
+                    case 0x84:
                         var_s7 = 0xFF;
                         break;
-                    case 0x6C: /* switch 1 */
+                    case 0x6C:
                         var_f28 = temp_s3->unk24;
 #ifndef VERSION_kiosk
                         spCC = temp_s3->unk28;
@@ -924,7 +924,7 @@ void explosionHitTick(s32 updateRate) {
                         var_s7 = temp_s3->pad30;
                         var_fp = (Vec3f *) &temp_s3->unkC;
                         break;
-                    default: /* switch 1 */
+                    default:
                         var_s4 = temp_s2->unk7C;
                         if (var_s4 != NULL) {
                             var_f28 = 0;
@@ -977,20 +977,20 @@ void explosionHitTick(s32 updateRate) {
                                     spD4 = 0.0f;
                                 }
                                 temp_f20 = var_s1->damage * spBC;
-                                switch (temp_s2->behaviorId) { /* switch 2; irregular */
-                                    case 0xA6:                 /* switch 2 */
-                                    case 0xA7:                 /* switch 2 */
+                                switch (temp_s2->behaviorId) {
+                                    case 0xA6:
+                                    case 0xA7:
                                         temp_f20 *= Cosf((s32) (var_s1->falloffScale * spD4));
                                         temp_s3->unk6 -= (s32) temp_f20;
                                         break;
-                                    case 0x14: /* switch 2 */
+                                    case 0x14:
                                         temp_f20 *= Cosf((s32) (var_s1->falloffScale * spD4));
                                         var_s6->animPathId[1] -= (s32) temp_f20;
                                         if (var_s6->animPathId[1] < 0) {
                                             var_s6->animPathId[1] = 0;
                                         }
                                         break;
-                                    case 0x1: /* switch 2 */
+                                    case 0x1:
                                         spD4 = func_8002A954_2B554(var_s1, temp_s3, spD4);
                                         temp_f20 *= Cosf((s32) (var_s1->falloffScale * spD4));
                                         if (temp_s3->unk6 >= 0x100) {
@@ -1007,7 +1007,7 @@ void explosionHitTick(s32 updateRate) {
                                             }
                                         }
                                         break;
-                                    case 0x18: /* switch 2 */
+                                    case 0x18:
                                         spD4 = func_8002A954_2B554(var_s1, temp_s3, spD4);
                                         temp_f20 *= Cosf((s32) (var_s1->falloffScale * spD4));
                                         temp_v0_2 = mathDiffAngle(temp_s2->segment.trans.rotation.s[0],
@@ -1022,8 +1022,8 @@ void explosionHitTick(s32 updateRate) {
                                             }
                                         }
                                         break;
-                                    case 0x4E: /* switch 2 */
-                                    case 0x74: /* switch 2 */
+                                    case 0x4E:
+                                    case 0x74:
                                         if (temp_s2->unk5C != NULL) {
 #ifdef VERSION_kiosk
                                             flag = 1;
@@ -1037,21 +1037,21 @@ void explosionHitTick(s32 updateRate) {
                                             temp_s2->unk5C->unk130 = (s16) (temp_s2->unk5C->unk130 + (s32) temp_f20);
                                         }
                                         break;
-                                    case 0x5B: /* switch 2 */
-                                    case 0x84: /* switch 2 */
+                                    case 0x5B:
+                                    case 0x84:
                                         temp_f20 *= Cosf((s32) (var_s1->falloffScale * spD4));
                                         temp_s2->unk88 = (s32) (temp_s2->unk88 + (s32) temp_f20);
                                         break;
-                                    case 0x6C: /* switch 2 */
+                                    case 0x6C:
                                         mizarExplosionCallBack(temp_s2, var_s1, temp_f20);
                                         break;
-                                    default: /* switch 2 */
+                                    default:
                                         if (var_s4 != NULL) {
                                             func_8002A7D8_2B3D8(var_s1, spD4, var_f24, var_f22, var_f26, &spE0, &spDC,
                                                                 &spD8);
-                                            temp_s2->segment.unk1C = (f32) (temp_s2->segment.unk1C + spE0);
-                                            temp_s2->segment.unk20 = (f32) (temp_s2->segment.unk20 + spDC);
-                                            temp_s2->segment.unk24 = (f32) (temp_s2->segment.unk24 + spD8);
+                                            temp_s2->segment.x_velocity = (f32) (temp_s2->segment.x_velocity + spE0);
+                                            temp_s2->segment.y_velocity = (f32) (temp_s2->segment.y_velocity + spDC);
+                                            temp_s2->segment.z_velocity = (f32) (temp_s2->segment.z_velocity + spD8);
                                             *var_s4 &= 0xFFFD;
                                         }
                                         break;
